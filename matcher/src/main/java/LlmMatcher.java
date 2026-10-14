@@ -8,7 +8,7 @@ import utils.*;
 
 public class LlmMatcher implements Matcher<NomenclatureEntry> {
 
-    private final ConnectorLLM<HttpClient> connector;
+    private final ConnectorLLM connector;
 
     public LlmMatcher(ConnectorLLM connector){
         this.connector = connector;
@@ -17,8 +17,8 @@ public class LlmMatcher implements Matcher<NomenclatureEntry> {
     @Override
     public Optional<NomenclatureEntry> findMatch(String text, List<NomenclatureEntry> nomenclature) {
         String payload = Utils.prepareBodyFromPrompt(text, nomenclature);
-        String result = this.connector.sendAsync(payload).join();
+        var result = this.connector.sendAsync(payload).join();
         System.out.println("RAW RESPONSE: " + result);
-        return Utils.parseResponse(result, nomenclature);
+        return Utils.parseResponse(result.toString(), nomenclature);
     }
 }

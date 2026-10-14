@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import models.NomenclatureEntry;
 
-public class SqliteConnector implements ConnectorDB<Connection> {
+public class SqliteConnector implements ConnectorDB<Connection, NomenclatureEntry> {
 
     private Connection connection;
     private final String dbPath;

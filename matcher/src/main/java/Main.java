@@ -1,3 +1,4 @@
+import java.net.http.HttpClient;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
@@ -20,8 +21,8 @@ public class Main {
         Matcher<NomenclatureEntry> matcher;
         Optional<NomenclatureEntry> result;
 
-        ConnectorDB<Connection> connectorDB = new SqliteConnector(dbPath);
-        ConnectorLLM connectorLLM = new OllamaConnector();
+        ConnectorDB<Connection, NomenclatureEntry> connectorDB = new SqliteConnector(dbPath);
+        ConnectorLLM<HttpClient,String> connectorLLM = new OllamaConnector();
 
         try (Connection connection = connectorDB.connect()) {
             nomenclature = connectorDB.loadAll();

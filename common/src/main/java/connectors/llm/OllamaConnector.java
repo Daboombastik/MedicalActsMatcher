@@ -7,7 +7,7 @@ import java.net.http.HttpResponse;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
-public class OllamaConnector implements ConnectorLLM<HttpClient> {
+public class OllamaConnector implements ConnectorLLM<HttpClient, String> {
 
     private final URI uri;
     private final HttpClient httpClient;

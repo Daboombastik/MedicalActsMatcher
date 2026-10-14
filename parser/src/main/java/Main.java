@@ -15,8 +15,8 @@ public class Main {
         List<NomenclatureEntry> acts = parser.parse(docPath);
         System.out.println("Parsed: " + acts.size() + " entries");
 
-        ConnectorDB<Connection> connector = new SqliteConnector(dbPath);
-        try (Connection conn = connector.connect()) {
+        ConnectorDB connector = new SqliteConnector(dbPath);
+        try (Connection conn = (Connection)connector.connect()) {
             connector.initSchema();
             connector.saveAll(acts);
             System.out.println("Saved to: " + dbPath);
