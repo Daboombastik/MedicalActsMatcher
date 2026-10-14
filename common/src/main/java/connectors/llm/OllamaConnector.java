@@ -7,18 +7,24 @@ import java.net.http.HttpResponse;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
-public class OllamaConnector implements ConnectorLLM {
+public class OllamaConnector implements ConnectorLLM<HttpClient> {
 
     private final URI uri;
     private final HttpClient httpClient;
     private final Function<Throwable, String> errMsg;
 
-    public OllamaConnector(){
+    public OllamaConnector() {
         String envUri = System.getenv("OLLAMA_URI");
         this.uri = URI.create(envUri != null ? envUri : "http://localhost:11434/api/chat");
         this.httpClient = HttpClient.newHttpClient();
         this.errMsg = (err) -> "Ollama request failed: " + err.getMessage();
     }
+
+    public HttpClient connect() {
+        return this.httpClient;
+    }
+
+    public void close() {}
 
     public CompletableFuture<String> sendAsync(String payload) {
         HttpRequest.BodyPublisher bodyPublisher = HttpRequest.BodyPublishers.ofString(payload);

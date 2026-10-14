@@ -15,12 +15,12 @@ public class Main {
         List<NomenclatureEntry> acts = parser.parse(docPath);
         System.out.println("Parsed: " + acts.size() + " entries");
 
-        ConnectorDB<NomenclatureEntry> connector = new SqliteConnector();
-        try (Connection conn = connector.connect(dbPath)) {
-            connector.initSchema(conn);
-            connector.saveAll(conn, acts);
+        ConnectorDB<Connection> connector = new SqliteConnector(dbPath);
+        try (Connection conn = connector.connect()) {
+            connector.initSchema();
+            connector.saveAll(acts);
             System.out.println("Saved to: " + dbPath);
-        } catch (SQLException e) {
+        } catch (Exception e) {
             throw new RuntimeException("Database error: " + e.getMessage(), e);
         }
     }

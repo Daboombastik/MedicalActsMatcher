@@ -1,3 +1,4 @@
+import java.net.http.HttpClient;
 import java.util.List;
 import java.util.Optional;
 
@@ -7,7 +8,7 @@ import utils.*;
 
 public class LlmMatcher implements Matcher<NomenclatureEntry> {
 
-    private final ConnectorLLM connector;
+    private final ConnectorLLM<HttpClient> connector;
 
     public LlmMatcher(ConnectorLLM connector){
         this.connector = connector;

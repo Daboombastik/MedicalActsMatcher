@@ -5,28 +5,38 @@ import java.util.ArrayList;
 import java.util.List;
 import models.NomenclatureEntry;
 
-public class SqliteConnector implements ConnectorDB<NomenclatureEntry> {
+public class SqliteConnector implements ConnectorDB<Connection> {
 
-    @Override
-    public Connection connect(String dbPath) throws SQLException {
-        return DriverManager.getConnection("jdbc:sqlite:" + dbPath);
+    private Connection connection;
+    private final String dbPath;
+
+    public SqliteConnector(String dbPath) {
+        this.dbPath = dbPath;
     }
 
     @Override
-    public void initSchema(Connection conn) throws SQLException {
-        try (Statement stmt = conn.createStatement()) {
+    public Connection connect() throws Exception {
+        return this.connection = DriverManager.getConnection("jdbc:sqlite:" + dbPath);
+    }
+
+    @Override
+    public void close() throws Exception {
+        this.connection.close();
+    }
+
+    public void initSchema() throws Exception {
+        try (Statement stmt = this.connection.createStatement()) {
             stmt.execute(
                 "CREATE TABLE IF NOT EXISTS nomenclature (code TEXT PRIMARY KEY, name TEXT NOT NULL)"
             );
         }
     }
 
-    @Override
-    public void saveAll(Connection conn, List<NomenclatureEntry> entries)
-        throws SQLException {
-        conn.setAutoCommit(false);
+    public void saveAll(List<NomenclatureEntry> entries)
+        throws Exception {
+        this.connection.setAutoCommit(false);
         try (
-            PreparedStatement stmt = conn.prepareStatement(
+            PreparedStatement stmt = this.connection.prepareStatement(
                 "INSERT OR REPLACE INTO nomenclature (code, name) VALUES (?, ?)"
             )
         ) {
@@ -36,9 +46,9 @@ public class SqliteConnector implements ConnectorDB<NomenclatureEntry> {
                 stmt.addBatch();
             }
             stmt.executeBatch();
-            conn.commit();
+            this.connection.commit();
         } finally {
-            conn.setAutoCommit(true); // вернуть соединение в исходное состояние для дальнейшего использования
+            this.connection.setAutoCommit(true); // вернуть соединение в исходное состояние для дальнейшего использования
         }
 
         //         IntStream.range(0, items.size())   // 1) индексы: 0, 1, 2, ..., items.size()-1
@@ -50,12 +60,11 @@ public class SqliteConnector implements ConnectorDB<NomenclatureEntry> {
         //             ));
     }
 
-    @Override
-    public List<NomenclatureEntry> loadAll(Connection conn)
+    public List<NomenclatureEntry> loadAll()
         throws SQLException {
         List<NomenclatureEntry> entries = new ArrayList<>();
         try (
-            Statement stmt = conn.createStatement();
+            Statement stmt = this.connection.createStatement();
             ResultSet rs = stmt.executeQuery(
                 "SELECT code, name FROM nomenclature"
             )

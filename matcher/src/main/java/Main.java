@@ -20,12 +20,12 @@ public class Main {
         Matcher<NomenclatureEntry> matcher;
         Optional<NomenclatureEntry> result;
 
-        ConnectorDB<NomenclatureEntry> connectorDB = new SqliteConnector();
+        ConnectorDB<Connection> connectorDB = new SqliteConnector(dbPath);
         ConnectorLLM connectorLLM = new OllamaConnector();
 
-        try (Connection connection = connectorDB.connect(dbPath)) {
-            nomenclature = connectorDB.loadAll(connection);
-        } catch (SQLException e) {
+        try (Connection connection = connectorDB.connect()) {
+            nomenclature = connectorDB.loadAll();
+        } catch (Exception e) {
             throw new RuntimeException("Database error: " + e.getMessage(), e);
         }
 
