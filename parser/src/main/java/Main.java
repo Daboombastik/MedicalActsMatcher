@@ -1,5 +1,5 @@
+import connectors.db.ConnectorDB;
 import models.*;
-import connectors.db.Connector;
 import connectors.db.SqliteConnector;
 import java.util.*;
 import java.sql.*;
@@ -15,7 +15,7 @@ public class Main {
         List<NomenclatureEntry> acts = parser.parse(docPath);
         System.out.println("Parsed: " + acts.size() + " entries");
 
-        Connector connector = new SqliteConnector();
+        ConnectorDB<NomenclatureEntry> connector = new SqliteConnector();
         try (Connection conn = connector.connect(dbPath)) {
             connector.initSchema(conn);
             connector.saveAll(conn, acts);

@@ -1,13 +1,14 @@
-import connectors.db.Connector;
-import connectors.db.SqliteConnector;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
+
+import connectors.db.ConnectorDB;
+import connectors.db.SqliteConnector;
+import connectors.llm.ConnectorLLM;
+import connectors.llm.OllamaConnector;
 import models.*;
 import utils.Utils;
-import prompts.*;
 
 public class Main {
 
@@ -15,12 +16,15 @@ public class Main {
         String docPath = Utils.requireEnv("ACTS_FILE_PATH");
         String dbPath = Utils.requireEnv("DB_FILE_PATH");
 
-        Connector connector = new SqliteConnector();
         List<NomenclatureEntry> nomenclature;
         Matcher<NomenclatureEntry> matcher;
         Optional<NomenclatureEntry> result;
-        try (Connection connection = connector.connect(dbPath)) {
-            nomenclature = connector.loadAll(connection);
+
+        ConnectorDB<NomenclatureEntry> connectorDB = new SqliteConnector();
+        ConnectorLLM connectorLLM = new OllamaConnector();
+
+        try (Connection connection = connectorDB.connect(dbPath)) {
+            nomenclature = connectorDB.loadAll(connection);
         } catch (SQLException e) {
             throw new RuntimeException("Database error: " + e.getMessage(), e);
         }
@@ -29,19 +33,17 @@ public class Main {
         List<NomenclatureEntry> candidates = matcher.score(text, nomenclature);
         System.out.println("Candidates (" + candidates.size() + "):");
         candidates.forEach(e -> System.out.println("  " + e.code() + " | " + e.name()));
-        matcher = new LlmMatcher();
+
+        matcher = new LlmMatcher(connectorLLM);
         result = matcher.findMatch(text, candidates);
-        print(result);
+        print(result.orElse(new NomenclatureEntry(null,null)));
     }
 
-    private static void print(Optional<NomenclatureEntry> entry) {
-        entry.ifPresentOrElse(
-            e -> System.out.println("Found: " + e),
-            () -> System.out.println("Not found")
-        );
+    private static void print(NomenclatureEntry entry) {
+        System.out.println("Entry: " + entry);
     }
 
-    private static String text = """
+    private static final String text = """
     EVOLUTION DANS LE SERVICE
     Tentative de désobstruction d'une occlusion chronique de la coronaire droite. Patient stable, absence de douleur thoracique. Angioplastie de la coronaire droite : double abord artériel radial droit et gauche. Franchissement de l'occlusion chronique de la coronaire droite moyenne au guide, selon la technique du parallel wire. Application d'un ballon actif puis implantation d'un stent actif au niveau de la coronaire droite moyenne avec un bon résultat sans complication. Fermeture des abords artériels par pansement compressif.
     CONCLUSION

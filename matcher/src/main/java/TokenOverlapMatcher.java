@@ -26,9 +26,6 @@ public class TokenOverlapMatcher implements Matcher<NomenclatureEntry> {
                 return Map.entry(entry, overlap);
             })
             .filter(e -> e.getValue() >= MIN_OVERLAP)
-            // .peek(e -> System.out.println("Act: " + e.getKey().name() + "\n" + "Overlap: " + e.getValue()))
-            // .filter(e -> e.getKey().code().equals("DDPF002"))
-            // .peek(e -> System.out.println("Act: " + e.getKey().name() + "\n" + "Overlap: " + e.getValue()))
             .max(Comparator.comparingDouble(Map.Entry::getValue))
             .map(Map.Entry::getKey);
 	}

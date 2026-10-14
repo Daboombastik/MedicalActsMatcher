@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import models.NomenclatureEntry;
 
-public class SqliteConnector implements Connector {
+public class SqliteConnector implements ConnectorDB<NomenclatureEntry> {
 
     @Override
     public Connection connect(String dbPath) throws SQLException {

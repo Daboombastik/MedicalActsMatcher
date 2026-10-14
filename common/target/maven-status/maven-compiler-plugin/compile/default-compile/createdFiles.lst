@@ -1,0 +1,3 @@
+connectors/Connector.class
+connectors/llm/ConnectorLLM.class
+connectors/db/ConnectorDB.class

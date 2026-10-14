@@ -1,8 +1,9 @@
-/Users/sergey_shcherbkov/MedicalActsMatcher/common/src/main/java/connectors/db/Connector.java
-/Users/sergey_shcherbkov/MedicalActsMatcher/common/src/main/java/connectors/db/SqliteConnector.java
-/Users/sergey_shcherbkov/MedicalActsMatcher/common/src/main/java/connectors/llm/Connector.java
-/Users/sergey_shcherbkov/MedicalActsMatcher/common/src/main/java/connectors/llm/OllamaConnector.java
-/Users/sergey_shcherbkov/MedicalActsMatcher/common/src/main/java/constants/Constants.java
-/Users/sergey_shcherbkov/MedicalActsMatcher/common/src/main/java/models/NomenclatureEntry.java
-/Users/sergey_shcherbkov/MedicalActsMatcher/common/src/main/java/prompts/Prompts.java
-/Users/sergey_shcherbkov/MedicalActsMatcher/common/src/main/java/utils/Utils.java
+/Users/sergey_shcherbakov/MedicalActsMatcher/common/src/main/java/connectors/Connector.java
+/Users/sergey_shcherbakov/MedicalActsMatcher/common/src/main/java/connectors/db/ConnectorDB.java
+/Users/sergey_shcherbakov/MedicalActsMatcher/common/src/main/java/connectors/db/SqliteConnector.java
+/Users/sergey_shcherbakov/MedicalActsMatcher/common/src/main/java/connectors/llm/ConnectorLLM.java
+/Users/sergey_shcherbakov/MedicalActsMatcher/common/src/main/java/connectors/llm/OllamaConnector.java
+/Users/sergey_shcherbakov/MedicalActsMatcher/common/src/main/java/constants/Constants.java
+/Users/sergey_shcherbakov/MedicalActsMatcher/common/src/main/java/models/NomenclatureEntry.java
+/Users/sergey_shcherbakov/MedicalActsMatcher/common/src/main/java/prompts/Prompts.java
+/Users/sergey_shcherbakov/MedicalActsMatcher/common/src/main/java/utils/Utils.java
