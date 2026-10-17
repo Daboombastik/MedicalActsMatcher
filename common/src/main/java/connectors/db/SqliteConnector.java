@@ -27,7 +27,12 @@ public class SqliteConnector implements ConnectorDB<Connection, NomenclatureEntr
     public void initSchema() throws Exception {
         try (Statement stmt = this.connection.createStatement()) {
             stmt.execute(
-                "CREATE TABLE IF NOT EXISTS nomenclature (code TEXT PRIMARY KEY, name TEXT NOT NULL)"
+                """
+                CREATE TABLE IF NOT EXISTS nomenclature (
+                    code TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    embedding BLOB
+                )"""
             );
         }
     }
