@@ -40,6 +40,12 @@ public class OllamaConnector implements ConnectorLLM<HttpClient, String> {
                 .thenApply(HttpResponse::body);
     }
 
+    public CompletableFuture<String> sendAsync(HttpRequest request, HttpResponse.BodyHandler<String> handler ) {
+        return this.httpClient
+                .sendAsync(request, handler)
+                .thenApply(HttpResponse::body);
+    }
+
     @Override
     public String sendSync(String payload) {
         HttpRequest.BodyPublisher bodyPublisher = HttpRequest.BodyPublishers.ofString(payload);

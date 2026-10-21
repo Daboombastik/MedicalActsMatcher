@@ -1,4 +1,3 @@
-import java.net.http.HttpClient;
 import java.util.List;
 import java.util.Optional;
 
@@ -6,13 +5,7 @@ import connectors.llm.ConnectorLLM;
 import models.NomenclatureEntry;
 import utils.*;
 
-public class LlmMatcher implements Matcher<NomenclatureEntry> {
-
-    private final ConnectorLLM connector;
-
-    public LlmMatcher(ConnectorLLM connector){
-        this.connector = connector;
-    }
+public record LlmMatcher(ConnectorLLM connector) implements Matcher<NomenclatureEntry> {
 
     @Override
     public Optional<NomenclatureEntry> findMatch(String text, List<NomenclatureEntry> nomenclature) {

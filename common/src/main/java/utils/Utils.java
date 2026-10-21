@@ -6,6 +6,8 @@ import prompts.Prompts;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -89,15 +91,31 @@ public class Utils {
         """.formatted(jsonEscape(prompt));
     }
 
-    private static String jsonEscape(final String s) {
-        return "\"" + s
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
-            .replace("\n", "\\n")
-            .replace("\r", "\\r")
-            .replace("\t", "\\t")
-            .replace("%", "%%")   // <-- добавить эту строку
-            + "\"";
+    public static String jsonEscape(String s) {
+        StringBuilder sb = new StringBuilder();
+        sb.append('"');
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"'  -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                case '\b' -> sb.append("\\b");
+                case '\f' -> sb.append("\\f");
+                default -> {
+                    if (c < 0x20) {
+                        // управляющие символы
+                        sb.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        sb.append(c); // включая «, », é, è и т.п. — они валидны в JSON как есть
+                    }
+                }
+            }
+        }
+        sb.append('"');
+        return sb.toString();
     }
 
     public static Optional<NomenclatureEntry> parseResponse(
@@ -116,5 +134,48 @@ public class Utils {
             .stream()
             .filter(e -> e.code().equals(code))
             .findFirst();
+    }
+
+    public static byte[] toBytes(float[] vector) {
+        ByteBuffer buf = ByteBuffer.allocate(vector.length * 4)
+                .order(ByteOrder.LITTLE_ENDIAN);
+        for (float v : vector) buf.putFloat(v);
+        return buf.array();
+    }
+
+    public static float[] fromBytes(byte[] bytes) {
+        ByteBuffer buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        float[] vector = new float[bytes.length / 4];
+        for (int i = 0; i < vector.length; i++) vector[i] = buf.getFloat();
+        return vector;
+    }
+
+    public static double cosineSimilarity(float[] a, float[] b) {
+        double dot = 0, normA = 0, normB = 0;
+        for (int i = 0; i < a.length; i++) {
+            dot   += a[i] * b[i];
+            normA += a[i] * a[i];
+            normB += b[i] * b[i];
+        }
+        return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+    }
+
+    public static float[] parseEmbedding(String json) {
+        // ищем "embeddings":[[...]]
+        int start = json.indexOf("[[");
+        int end = json.indexOf("]]");
+
+        if (start == -1 || end == -1 || end < start) {
+            System.err.println("Unexpected response format: " +
+                    json.substring(0, Math.min(json.length(), 200)));
+            return null;  // вернём null — обработаем ниже
+        }
+
+        String[] parts = json.substring(start + 2, end).split(",");
+        float[] vector = new float[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            vector[i] = Float.parseFloat(parts[i].trim());
+        }
+        return vector;
     }
 }

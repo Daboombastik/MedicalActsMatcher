@@ -37,7 +37,7 @@ public class Main {
 
         matcher = new LlmMatcher(connectorLLM);
         result = matcher.findMatch(text, candidates);
-        print(result.orElse(new NomenclatureEntry(null,null)));
+        print(result.orElse(new NomenclatureEntry(null,null, null)));
     }
 
     private static void print(NomenclatureEntry entry) {

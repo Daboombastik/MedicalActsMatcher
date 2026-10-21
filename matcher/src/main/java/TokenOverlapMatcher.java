@@ -46,7 +46,7 @@ public class TokenOverlapMatcher implements Matcher<NomenclatureEntry> {
             .filter(e -> e.getValue() >= MIN_OVERLAP)
             .sorted(Comparator.comparingDouble(Map.Entry<NomenclatureEntry, Double>::getValue).reversed())
             .limit(15)
-            .map(e -> e.getKey())
+            .map(Map.Entry::getKey)
             .toList();
 	}
 }

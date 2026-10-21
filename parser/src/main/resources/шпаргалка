@@ -1,0 +1,6 @@
+sqlite3 ./ressources/acts/DB_FILE ".tables"
+sqlite3 ./ressources/acts/DB_FILE "SELECT COUNT(*) FROM nomenclature;"
+sqlite3 ./ressources/acts/DB_FILE "SELECT * FROM nomenclature LIMIT 3;"
+sqlite3 ./ressources/acts/DB_FILE "SELECT COUNT(*) FROM nomenclature WHERE embedding IS NULL;"
+sqlite3 ./ressources/acts/DB_FILE "SELECT COUNT(*) FROM nomenclature WHERE embedding IS NOT NULL;"
+sqlite3 ./ressources/acts/DB_FILE "SELECT COUNT(*) FROM nomenclature WHERE embedding IS NULL;"

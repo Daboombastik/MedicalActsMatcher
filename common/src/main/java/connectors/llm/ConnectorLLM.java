@@ -9,7 +9,11 @@ public interface ConnectorLLM<T, R> extends Connector<T> {
         return null;
     }
 
-    default R sendSync(String payload) {
+    default CompletableFuture<R> sendAsync(Object...args) {
+        return null;
+    }
+
+    default R sendSync(R payload) {
         return null;
     }
 }

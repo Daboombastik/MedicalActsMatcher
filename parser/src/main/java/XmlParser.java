@@ -41,7 +41,7 @@ public class XmlParser implements Parser<NomenclatureEntry> {
                     cellName != null
                         ? new DataFormatter().formatCellValue(cellName)
                         : "Unknown";
-                NomenclatureEntry entry = new NomenclatureEntry(code, name);
+                NomenclatureEntry entry = new NomenclatureEntry(code, name, null);
                 entries.add(entry);
             }
         } catch (IOException e) {

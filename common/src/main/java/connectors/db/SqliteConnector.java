@@ -3,7 +3,9 @@ package connectors.db;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
+
 import models.NomenclatureEntry;
+import utils.Utils;
 
 public class SqliteConnector implements ConnectorDB<Connection, NomenclatureEntry> {
 
@@ -27,23 +29,23 @@ public class SqliteConnector implements ConnectorDB<Connection, NomenclatureEntr
     public void initSchema() throws Exception {
         try (Statement stmt = this.connection.createStatement()) {
             stmt.execute(
-                """
-                CREATE TABLE IF NOT EXISTS nomenclature (
-                    code TEXT PRIMARY KEY,
-                    name TEXT NOT NULL,
-                    embedding BLOB
-                )"""
+                    """
+                            CREATE TABLE IF NOT EXISTS nomenclature (
+                                code TEXT PRIMARY KEY,
+                                name TEXT NOT NULL,
+                                embedding BLOB
+                            )"""
             );
         }
     }
 
     public void saveAll(List<NomenclatureEntry> entries)
-        throws Exception {
+            throws Exception {
         this.connection.setAutoCommit(false);
         try (
-            PreparedStatement stmt = this.connection.prepareStatement(
-                "INSERT OR REPLACE INTO nomenclature (code, name) VALUES (?, ?)"
-            )
+                PreparedStatement stmt = this.connection.prepareStatement(
+                        "INSERT OR REPLACE INTO nomenclature (code, name) VALUES (?, ?)"
+                )
         ) {
             for (NomenclatureEntry entry : entries) {
                 stmt.setString(1, entry.code());
@@ -66,21 +68,67 @@ public class SqliteConnector implements ConnectorDB<Connection, NomenclatureEntr
     }
 
     public List<NomenclatureEntry> loadAll()
-        throws SQLException {
+            throws SQLException {
         List<NomenclatureEntry> entries = new ArrayList<>();
         try (
-            Statement stmt = this.connection.createStatement();
-            ResultSet rs = stmt.executeQuery(
-                "SELECT code, name FROM nomenclature"
-            )
+                Statement stmt = this.connection.createStatement();
+                ResultSet rs = stmt.executeQuery(
+                        "SELECT code, name FROM nomenclature"
+                )
         ) {
             while (rs.next()) {
                 entries.add(
-                    new NomenclatureEntry(
-                        rs.getString("code"),
-                        rs.getString("name")
-                    )
+                        new NomenclatureEntry(
+                                rs.getString("code"),
+                                rs.getString("name"),
+                                Utils.fromBytes(rs.getBytes("embedding"))
+                        )
                 );
+            }
+        }
+        return entries;
+    }
+
+    // сохранить эмбеддинг для конкретного кода
+    public void saveEmbedding(String code, float[] vector) throws SQLException {
+        try (PreparedStatement stmt = this.connection.prepareStatement(
+                "UPDATE nomenclature SET embedding = ? WHERE code = ?")) {
+            stmt.setBytes(1, Utils.toBytes(vector));
+            stmt.setString(2, code);
+            stmt.executeUpdate();
+        }
+    }
+
+    // загрузить все записи у которых эмбеддинг ещё не посчитан
+    public List<NomenclatureEntry> loadWithoutEmbedding() throws SQLException {
+        List<NomenclatureEntry> entries = new ArrayList<>();
+        try (Statement stmt = this.connection.createStatement();
+             ResultSet rs = stmt.executeQuery(
+                     "SELECT code, name FROM nomenclature WHERE embedding IS NULL")) {
+            while (rs.next()) {
+                entries.add(
+                        new NomenclatureEntry(
+                                rs.getString("code"),
+                                rs.getString("name"),
+                                null)
+                );
+            }
+        }
+        return entries;
+    }
+
+    // загрузить всё с эмбеддингами для поиска
+    public List<NomenclatureEntry> loadAllWithEmbedding() throws SQLException {
+        List<NomenclatureEntry> entries = new ArrayList<>();
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery(
+                     "SELECT code, name, embedding FROM nomenclature WHERE embedding IS NOT NULL")) {
+            while (rs.next()) {
+                entries.add(new NomenclatureEntry(
+                        rs.getString("code"),
+                        rs.getString("name"),
+                        Utils.fromBytes(rs.getBytes("embedding"))
+                ));
             }
         }
         return entries;
