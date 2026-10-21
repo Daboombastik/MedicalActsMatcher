@@ -1,5 +1,0 @@
-connectors/Connector.class
-repositories/db/RepositoryDB.class
-connectors/llm/ConnectorLLM.class
-connectors/db/ConnectorDB.class
-repositories/Repository.class
