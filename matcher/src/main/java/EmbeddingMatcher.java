@@ -1,4 +1,5 @@
 import connectors.llm.ConnectorLLM;
+import connectors.llm.OllamaConnector;
 import models.NomenclatureEntry;
 import utils.Utils;
 
@@ -44,7 +45,7 @@ public record EmbeddingMatcher(ConnectorLLM connector) implements Matcher<Nomenc
                 .header("Content-Type", "application/json")
                 .build();
 
-        CompletableFuture<String> response = this.connector.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+        CompletableFuture<String> response = ((OllamaConnector)this.connector).sendAsync(request, HttpResponse.BodyHandlers.ofString());
         return Utils.parseEmbedding(response.join());
     }
 }
