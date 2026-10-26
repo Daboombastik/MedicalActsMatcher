@@ -1,0 +1,43 @@
+package com.medicaltools.common.connectors.llm.ollama;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.medicaltools.common.connectors.ConnectorException;
+import com.medicaltools.common.connectors.llm.LlmConnector;
+import com.medicaltools.common.connectors.ollama.OllamaClient;
+
+import java.util.List;
+import java.util.Map;
+
+public final class OllamaLlmConnector implements LlmConnector {
+
+    record Message(String role, String content) {}
+
+    record ChatRequest(String model, boolean stream, Map<String, Object> options, List<Message> messages) {}
+
+    private final OllamaClient client;
+    private final String model;
+
+    public OllamaLlmConnector(OllamaClient client, String model) {
+        this.client = client;
+        this.model = model;
+    }
+
+    @Override
+    public String complete(String prompt) {
+        ChatRequest request = new ChatRequest(
+                model,
+                false,
+                Map.of("temperature", 0),
+                List.of(new Message("user", prompt)));
+        return extractContent(client.post("/api/chat", request));
+    }
+
+    // {"message":{"role":"assistant","content":"..."}, ...}
+    static String extractContent(JsonNode response) {
+        JsonNode content = response.path("message").path("content");
+        if (!content.isTextual()) {
+            throw new ConnectorException("Unexpected Ollama chat response: " + response);
+        }
+        return content.asText();
+    }
+}
