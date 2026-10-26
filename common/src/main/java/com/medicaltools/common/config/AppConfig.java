@@ -1,50 +1,53 @@
 package com.medicaltools.common.config;
 
 import java.util.Locale;
-import java.util.function.UnaryOperator;
+import java.util.Map;
 
-public record AppConfig(
-        String dbProvider,
-        String dbPath,
-        String llmProvider,
-        String embeddingProvider,
-        String ollamaBaseUrl,
-        String chatModel,
-        String embedModel) {
+// настройки из словаря (обычно — переменные окружения); значения читаются через именованные методы,
+// поэтому перепутать параметры при создании нельзя
+public final class AppConfig {
+
+    private final Map<String, String> env;
+
+    public AppConfig(Map<String, String> env) {
+        this.env = Map.copyOf(env);
+        dbPath(); // обязательные переменные проверяем сразу при старте, а не при первом обращении
+    }
 
     public static AppConfig fromEnv() {
-        return from(System::getenv);
+        return new AppConfig(System.getenv());
     }
 
-    static AppConfig from(UnaryOperator<String> env) {
-        return new AppConfig(
-                provider(env, "DB_PROVIDER", "sqlite"),
-                require(env, "DB_FILE_PATH"),
-                provider(env, "LLM_PROVIDER", "ollama"),
-                provider(env, "EMBEDDING_PROVIDER", "ollama"),
-                orDefault(env, "OLLAMA_BASE_URL", "http://localhost:11434"),
-                orDefault(env, "CHAT_MODEL", "phi4-mini"),
-                orDefault(env, "EMBED_MODEL", "nomic-embed-text"));
-    }
+    public String dbPath()            { return require("DB_FILE_PATH"); }
+    public String dbProvider()        { return provider("DB_PROVIDER", "sqlite"); }
+    public String llmProvider()       { return provider("LLM_PROVIDER", "ollama"); }
+    public String embeddingProvider() { return provider("EMBEDDING_PROVIDER", "ollama"); }
+    public String ollamaBaseUrl()     { return orDefault("OLLAMA_BASE_URL", "http://localhost:11434"); }
+    public String chatModel()         { return orDefault("CHAT_MODEL", "phi4-mini"); }
+    public String embedModel()        { return orDefault("EMBED_MODEL", "nomic-embed-text"); }
 
     public static String requireEnv(String name) {
-        return require(System::getenv, name);
+        return require(System.getenv(), name);
     }
 
-    private static String require(UnaryOperator<String> env, String name) {
-        String value = env.apply(name);
+    private String require(String name) {
+        return require(env, name);
+    }
+
+    private static String require(Map<String, String> env, String name) {
+        String value = env.get(name);
         if (value == null || value.isBlank()) {
             throw new IllegalStateException("Missing required environment variable: " + name);
         }
         return value;
     }
 
-    private static String orDefault(UnaryOperator<String> env, String name, String defaultValue) {
-        String value = env.apply(name);
+    private String orDefault(String name, String defaultValue) {
+        String value = env.get(name);
         return value == null || value.isBlank() ? defaultValue : value;
     }
 
-    private static String provider(UnaryOperator<String> env, String name, String defaultValue) {
-        return orDefault(env, name, defaultValue).trim().toLowerCase(Locale.ROOT);
+    private String provider(String name, String defaultValue) {
+        return orDefault(name, defaultValue).trim().toLowerCase(Locale.ROOT);
     }
 }

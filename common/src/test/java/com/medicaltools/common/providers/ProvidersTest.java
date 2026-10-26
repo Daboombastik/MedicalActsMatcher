@@ -5,17 +5,23 @@ import com.medicaltools.common.connectors.embedding.ollama.OllamaEmbeddingConnec
 import com.medicaltools.common.connectors.llm.ollama.OllamaLlmConnector;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProvidersTest {
 
-    private static AppConfig config(String db, String llm, String embedding) {
-        return new AppConfig(db, "unused", llm, embedding, "http://localhost:11434", "m", "e");
+    // DB_FILE_PATH обязателен; остальное — только то, что переопределяет тест
+    private static AppConfig config(Map<String, String> overrides) {
+        Map<String, String> env = new HashMap<>(Map.of("DB_FILE_PATH", "unused"));
+        env.putAll(overrides);
+        return new AppConfig(env);
     }
 
     @Test
-    void createsConfiguredConnectors() {
-        AppConfig cfg = config("sqlite", "ollama", "ollama");
+    void createsDefaultConnectors() {
+        AppConfig cfg = config(Map.of());
         assertInstanceOf(OllamaLlmConnector.class, Providers.llm(cfg));
         assertInstanceOf(OllamaEmbeddingConnector.class, Providers.embedding(cfg));
     }
@@ -23,10 +29,16 @@ class ProvidersTest {
     @Test
     void unknownProviderFailsWithClearMessage() {
         var e = assertThrows(IllegalArgumentException.class,
-                () -> Providers.llm(config("sqlite", "claude", "ollama")));
+                () -> Providers.llm(config(Map.of("LLM_PROVIDER", "claude"))));
         assertTrue(e.getMessage().contains("LLM_PROVIDER"));
         assertTrue(e.getMessage().contains("claude"));
-        assertThrows(IllegalArgumentException.class, () -> Providers.db(config("postgres", "ollama", "ollama")));
-        assertThrows(IllegalArgumentException.class, () -> Providers.embedding(config("sqlite", "ollama", "x")));
+
+        var db = assertThrows(IllegalArgumentException.class,
+                () -> Providers.db(config(Map.of("DB_PROVIDER", "postgres"))));
+        assertTrue(db.getMessage().contains("postgres"));
+
+        var emb = assertThrows(IllegalArgumentException.class,
+                () -> Providers.embedding(config(Map.of("EMBEDDING_PROVIDER", "x"))));
+        assertTrue(emb.getMessage().contains("EMBEDDING_PROVIDER"));
     }
 }
