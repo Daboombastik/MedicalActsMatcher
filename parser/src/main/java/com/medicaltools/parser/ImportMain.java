@@ -9,11 +9,10 @@ import java.util.List;
 
 public class ImportMain {
     public static void main(String[] args) {
-        String docPath = AppConfig.requireEnv("ACTS_FILE_PATH");
         AppConfig config = AppConfig.fromEnv();
 
         Parser<NomenclatureEntry> parser = new XlsNomenclatureParser();
-        List<NomenclatureEntry> acts = parser.parse(docPath);
+        List<NomenclatureEntry> acts = parser.parse(config.actsPath());
         System.out.println("Parsed: " + acts.size() + " entries");
 
         try (NomenclatureDbConnector db = Providers.db(config)) {

@@ -21,7 +21,8 @@ public final class AppConfig {
     }
 
     public String dbPath()            { return require("DB_FILE_PATH"); }
-    public String docPath()           { return require("DOC_FILE_PATH");}
+    public String docPath()           { return provider("DOC_FILE_PATH", "./ressources/acts/document");}
+    public String actsPath()          { return provider("ACTS_FILE_PATH", "./ressources/acts/CCAM_V84_VF.xls");}
     public String dbProvider()        { return provider("DB_PROVIDER", "sqlite"); }
     public String llmProvider()       { return provider("LLM_PROVIDER", "ollama"); }
     public String embeddingProvider() { return provider("EMBEDDING_PROVIDER", "ollama"); }
