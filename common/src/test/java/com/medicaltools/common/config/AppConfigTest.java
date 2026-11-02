@@ -32,6 +32,24 @@ class AppConfigTest {
         assertEquals("ollama", cfg.llmProvider());
     }
 
+    // пути — не имена провайдеров: регистр важен (Linux/Docker различают CCAM.xls и ccam.xls)
+    @Test
+    void keepsFilePathsAsIs() {
+        AppConfig cfg = new AppConfig(Map.of(
+                "DB_FILE_PATH", "/tmp/db",
+                "DOC_FILE_PATH", "./Reports/Report_01.txt",
+                "ACTS_FILE_PATH", "./ressources/acts/CCAM_V84_VF.xls"));
+        assertEquals("./Reports/Report_01.txt", cfg.docPath());
+        assertEquals("./ressources/acts/CCAM_V84_VF.xls", cfg.actsPath());
+    }
+
+    @Test
+    void filePathsHaveDefaultsWithOriginalCase() {
+        AppConfig cfg = new AppConfig(Map.of("DB_FILE_PATH", "/tmp/db"));
+        assertEquals("./ressources/acts/document", cfg.docPath());
+        assertEquals("./ressources/acts/CCAM_V84_VF.xls", cfg.actsPath());
+    }
+
     @Test
     void requiresDbPathAtConstruction() {
         var e = assertThrows(IllegalStateException.class, () -> new AppConfig(Map.of()));

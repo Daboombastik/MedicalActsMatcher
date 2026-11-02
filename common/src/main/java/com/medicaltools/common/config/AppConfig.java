@@ -13,7 +13,6 @@ public final class AppConfig {
         this.env = Map.copyOf(env);
         // обязательные переменные проверяем сразу при старте, а не при первом обращении
         dbPath();
-        docPath();
     }
 
     public static AppConfig fromEnv() {
@@ -21,8 +20,8 @@ public final class AppConfig {
     }
 
     public String dbPath()            { return require("DB_FILE_PATH"); }
-    public String docPath()           { return provider("DOC_FILE_PATH", "./ressources/acts/document");}
-    public String actsPath()          { return provider("ACTS_FILE_PATH", "./ressources/acts/CCAM_V84_VF.xls");}
+    public String docPath()           { return orDefault("DOC_FILE_PATH", "./ressources/acts/document");}
+    public String actsPath()          { return orDefault("ACTS_FILE_PATH", "./ressources/acts/CCAM_V84_VF.xls");}
     public String dbProvider()        { return provider("DB_PROVIDER", "sqlite"); }
     public String llmProvider()       { return provider("LLM_PROVIDER", "ollama"); }
     public String embeddingProvider() { return provider("EMBEDDING_PROVIDER", "ollama"); }
