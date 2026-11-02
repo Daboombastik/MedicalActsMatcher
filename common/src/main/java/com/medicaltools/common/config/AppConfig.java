@@ -11,7 +11,9 @@ public final class AppConfig {
 
     public AppConfig(Map<String, String> env) {
         this.env = Map.copyOf(env);
-        dbPath(); // обязательные переменные проверяем сразу при старте, а не при первом обращении
+        // обязательные переменные проверяем сразу при старте, а не при первом обращении
+        dbPath();
+        docPath();
     }
 
     public static AppConfig fromEnv() {
@@ -19,6 +21,7 @@ public final class AppConfig {
     }
 
     public String dbPath()            { return require("DB_FILE_PATH"); }
+    public String docPath()           { return require("DOC_FILE_PATH");}
     public String dbProvider()        { return provider("DB_PROVIDER", "sqlite"); }
     public String llmProvider()       { return provider("LLM_PROVIDER", "ollama"); }
     public String embeddingProvider() { return provider("EMBEDDING_PROVIDER", "ollama"); }
