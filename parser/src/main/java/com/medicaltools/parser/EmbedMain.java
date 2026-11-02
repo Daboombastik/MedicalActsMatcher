@@ -2,7 +2,7 @@ package com.medicaltools.parser;
 
 import com.medicaltools.common.config.AppConfig;
 import com.medicaltools.common.connectors.ConnectorException;
-import com.medicaltools.common.connectors.db.DbConnector;
+import com.medicaltools.common.connectors.db.NomenclatureDbConnector;
 import com.medicaltools.common.connectors.embedding.EmbeddingConnector;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.providers.Providers;
@@ -16,7 +16,7 @@ public class EmbedMain {
         AppConfig config = AppConfig.fromEnv();
         EmbeddingConnector embedding = Providers.embedding(config);
 
-        try (DbConnector db = Providers.db(config)) {
+        try (NomenclatureDbConnector db = Providers.db(config)) {
             List<NomenclatureEntry> pending = db.findWithoutEmbedding();
             System.out.println("Entries to embed: " + pending.size());
 

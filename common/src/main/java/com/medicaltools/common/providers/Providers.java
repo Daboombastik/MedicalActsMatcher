@@ -1,8 +1,8 @@
 package com.medicaltools.common.providers;
 
 import com.medicaltools.common.config.AppConfig;
-import com.medicaltools.common.connectors.db.DbConnector;
-import com.medicaltools.common.connectors.db.sqlite.SqliteDbConnector;
+import com.medicaltools.common.connectors.db.NomenclatureDbConnector;
+import com.medicaltools.common.connectors.db.sqlite.SqliteNomenclatureDbConnector;
 import com.medicaltools.common.connectors.embedding.EmbeddingConnector;
 import com.medicaltools.common.connectors.embedding.ollama.OllamaEmbeddingConnector;
 import com.medicaltools.common.connectors.llm.LlmConnector;
@@ -15,9 +15,9 @@ public final class Providers {
 
     private Providers() {}
 
-    public static DbConnector db(AppConfig cfg) {
+    public static NomenclatureDbConnector db(AppConfig cfg) {
         return switch (cfg.dbProvider()) {
-            case "sqlite" -> new SqliteDbConnector(cfg.dbPath());
+            case "sqlite" -> new SqliteNomenclatureDbConnector(cfg.dbPath());
             default -> throw unknown("DB_PROVIDER", cfg.dbProvider(), "sqlite");
         };
     }

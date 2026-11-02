@@ -9,7 +9,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class SqliteDbConnectorTest {
+class SqliteNomenclatureDbConnectorTest {
 
     @TempDir
     Path dir;
@@ -17,7 +17,7 @@ class SqliteDbConnectorTest {
     @Test
     void savesAndLoadsEntriesAndEmbeddings() {
         String dbPath = dir.resolve("test.db").toString();
-        try (SqliteDbConnector db = new SqliteDbConnector(dbPath)) {
+        try (SqliteNomenclatureDbConnector db = new SqliteNomenclatureDbConnector(dbPath)) {
             db.initSchema();
             db.saveAll(List.of(
                     new NomenclatureEntry("AAAA001", "Acte un", null),
@@ -31,7 +31,7 @@ class SqliteDbConnectorTest {
         }
 
         // переоткрываем — данные действительно на диске
-        try (SqliteDbConnector db = new SqliteDbConnector(dbPath)) {
+        try (SqliteNomenclatureDbConnector db = new SqliteNomenclatureDbConnector(dbPath)) {
             List<NomenclatureEntry> withEmbedding = db.findWithEmbedding();
             assertEquals(1, withEmbedding.size());
             assertEquals("BBBB002", withEmbedding.get(0).code());

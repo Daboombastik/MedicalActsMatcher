@@ -13,7 +13,7 @@ public class EmbeddingRetriever implements CandidateRetriever {
     private final EmbeddingConnector embedding;
     private final List<NomenclatureEntry> nomenclature;
 
-    // nomenclature — записи с уже посчитанными эмбеддингами (DbConnector.findWithEmbedding)
+    // nomenclature — записи с уже посчитанными эмбеддингами (NomenclatureDbConnector.findWithEmbedding)
     public EmbeddingRetriever(EmbeddingConnector embedding, List<NomenclatureEntry> nomenclature) {
         this.embedding = embedding;
         this.nomenclature = nomenclature.stream()

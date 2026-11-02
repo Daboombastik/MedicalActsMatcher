@@ -1,7 +1,7 @@
 package com.medicaltools.parser;
 
 import com.medicaltools.common.config.AppConfig;
-import com.medicaltools.common.connectors.db.DbConnector;
+import com.medicaltools.common.connectors.db.NomenclatureDbConnector;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.providers.Providers;
 
@@ -16,7 +16,7 @@ public class ImportMain {
         List<NomenclatureEntry> acts = parser.parse(docPath);
         System.out.println("Parsed: " + acts.size() + " entries");
 
-        try (DbConnector db = Providers.db(config)) {
+        try (NomenclatureDbConnector db = Providers.db(config)) {
             db.initSchema();
             db.saveAll(acts);
             System.out.println("Saved to: " + config.dbPath());

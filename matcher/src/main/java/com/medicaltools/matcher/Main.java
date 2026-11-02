@@ -1,7 +1,7 @@
 package com.medicaltools.matcher;
 
 import com.medicaltools.common.config.AppConfig;
-import com.medicaltools.common.connectors.db.DbConnector;
+import com.medicaltools.common.connectors.db.NomenclatureDbConnector;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.providers.Providers;
 
@@ -20,7 +20,7 @@ public class Main {
 //                .orElseThrow(() -> new RuntimeException("Section EVOLUTION not found in: " + docFile));
 
         List<NomenclatureEntry> nomenclature;
-        try (DbConnector db = Providers.db(config)) {
+        try (NomenclatureDbConnector db = Providers.db(config)) {
             nomenclature = db.findWithEmbedding();
         }
 
