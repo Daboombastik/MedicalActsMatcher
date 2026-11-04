@@ -88,4 +88,30 @@ public class SqliteDbConnector<T> implements DbConnector<T> {
     protected static ConnectorException error(String operation, SQLException e) {
         return new ConnectorException("SQLite " + operation + " failed: " + e.getMessage(), e);
     }
+
+    protected List<T> findBy(String where, Object... params) throws SQLException {
+        String sql = where == null ? table.selectSql() : String.join(" ", table.selectSql(), where);
+        List<T> entries = new ArrayList<>();
+        try (PreparedStatement stmt = prepare(sql, params);
+             ResultSet rs = stmt.executeQuery()) {
+            while (rs.next()) {
+                entries.add(table.mapper().map(rs));
+            }
+            return entries;
+        }
+    }
+
+    private PreparedStatement prepare(String sql, Object... params) throws SQLException {
+        PreparedStatement stmt = null;
+        try {
+            stmt = connection.prepareStatement(sql);
+            for (int i = 0; i < params.length; i++) {
+                stmt.setObject(i + 1, params[i]);
+            }
+            return stmt;
+        } catch (SQLException e) {
+            stmt.close();
+            throw e;
+        }
+    }
 }
