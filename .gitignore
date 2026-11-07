@@ -42,3 +42,4 @@ Thumbs.db
 # SQLite database built by parser (ImportMain/EmbedMain)
 ressources/acts/DB_FILE
 /.mcp.json
+/PLAN.md

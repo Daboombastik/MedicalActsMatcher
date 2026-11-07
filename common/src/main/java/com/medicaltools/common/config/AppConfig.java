@@ -28,6 +28,7 @@ public final class AppConfig {
     public String ollamaBaseUrl()     { return orDefault("OLLAMA_BASE_URL", "http://localhost:11434"); }
     public String chatModel()         { return orDefault("CHAT_MODEL", "phi4-mini"); }
     public String embedModel()        { return orDefault("EMBED_MODEL", "nomic-embed-text"); }
+    public String serverPort()        { return orDefault("SERVER_PORT", "7070"); }
 
     public static String requireEnv(String name) {
         return require(System.getenv(), name);
