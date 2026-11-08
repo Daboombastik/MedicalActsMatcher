@@ -1,0 +1,109 @@
+:root {
+    --bg: #ffffff;
+    --fg: #1d1d1f;
+    --muted: #6e6e73;
+    --border: #d2d2d7;
+    --accent: #0a66c2;
+    --error-bg: #fdecea;
+    --error-fg: #8a1c12;
+    --neutral-bg: #f2f2f4;
+    --result-bg: #eef5fc;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #1c1c1e;
+        --fg: #f2f2f7;
+        --muted: #98989f;
+        --border: #3a3a3c;
+        --accent: #4c9bf0;
+        --error-bg: #3b1d1a;
+        --error-fg: #ffb4a9;
+        --neutral-bg: #2c2c2e;
+        --result-bg: #1f2a36;
+    }
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+}
+
+main {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 32px 16px;
+}
+
+h1 { margin: 0 0 4px; font-size: 1.6rem; }
+.hint { margin: 0 0 24px; color: var(--muted); }
+
+label { display: block; margin-bottom: 6px; font-weight: 600; }
+
+textarea {
+    width: 100%;
+    min-height: 14em;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+    resize: vertical;
+}
+
+textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+button {
+    padding: 8px 18px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+button[type="button"] { background: transparent; color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: progress; }
+
+.status { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.message {
+    margin-top: 24px;
+    padding: 12px 16px;
+    border-radius: 8px;
+}
+.error { background: var(--error-bg); color: var(--error-fg); }
+.neutral { background: var(--neutral-bg); color: var(--muted); }
+
+.result {
+    margin-top: 24px;
+    padding: 20px;
+    border-radius: 8px;
+    background: var(--result-bg);
+}
+
+.result .code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+.result .name { margin-top: 4px; }
+
+/* атрибут hidden должен побеждать display из классов выше */
+[hidden] { display: none !important; }

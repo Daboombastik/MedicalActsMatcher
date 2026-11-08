@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
 import com.fasterxml.jackson.databind.type.LogicalType;
 import io.javalin.Javalin;
+import io.javalin.http.staticfiles.Location;
 import io.javalin.json.JavalinJackson;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +68,8 @@ public class Main {
             ErrorHandlers.register(conf.routes);
             conf.routes.get("/api/health", handlers::healthCheck);
             conf.routes.post("/api/match", handlers::match);
+            conf.concurrency.useVirtualThreads = true;
+            conf.staticFiles.add("/public", Location.CLASSPATH);
         }).start(Integer.parseInt(config.serverPort()));
     }
 }
