@@ -27,7 +27,6 @@ public final class OllamaClient {
     public OllamaClient(String baseUrl, Duration connectTimeout, Duration requestTimeout) {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.requestTimeout = requestTimeout;
-        // время ожидания соединения отслеживает сам HttpClient: не успел — send() бросит HttpConnectTimeoutException
         this.httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
     }
 
@@ -45,7 +44,6 @@ public final class OllamaClient {
                         + ": " + abbreviate(response.body()));
             }
             return MAPPER.readTree(response.body());
-        // порядок важен: Java берёт первый подходящий catch, поэтому подклассы — раньше IOException.
         // HttpConnectTimeoutException extends HttpTimeoutException extends IOException
         } catch (HttpConnectTimeoutException e) {
             throw new ConnectorException("Ollama at " + baseUrl + " did not accept the connection within "

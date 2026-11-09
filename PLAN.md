@@ -2,7 +2,7 @@
 
 ## Контекст
 
-Сейчас приложение — три CLI-`main` (`ImportMain`, `EmbedMain`, matcher `Main`), SQLite-файл `ressources/acts/DB_FILE` (34 МБ, не в git) и локальная Ollama. Чтобы им мог пользоваться кто-то ещё, нужны:
+Сейчас приложение — три CLI-`main` (`ImportMain`, `EmbedMain`, matcher `Main`), SQLite-файл `resources/acts/DB_FILE` (34 МБ, не в git) и локальная Ollama. Чтобы им мог пользоваться кто-то ещё, нужны:
 1. **Фронт:** страница, куда вставляют текст или загружают `.docx` и получают код CCAM с кандидатами.
 2. **Docker:** запуск на чужой машине одной командой, без ручной установки Java, Ollama и моделей.
 
@@ -91,7 +91,7 @@ README.md                               как запустить
 
 ### 6. Dockerfile
 - Stage `build`: `maven:3.9-eclipse-temurin-21`. ~~`mvn dependency:go-offline`~~: в многомодульном проекте он пытается скачать ваши `common` и `matcher` из Maven Central и падает. Вместо него cache mount BuildKit: `RUN --mount=type=cache,target=/root/.m2 mvn -pl web -am package -DskipTests`. Зависимости скачаются один раз и переживут пересборку.
-- Stage `run`: `eclipse-temurin:21-jre`. Скопировать jar и `ressources/acts/DB_FILE`, задать `ENV DB_FILE_PATH=/app/DB_FILE`, `EXPOSE`, запуск `java -jar`.
+- Stage `run`: `eclipse-temurin:21-jre`. Скопировать jar и `resources/acts/DB_FILE`, задать `ENV DB_FILE_PATH=/app/DB_FILE`, `EXPOSE`, запуск `java -jar`.
   - **Порт:** выбрать одно значение. `SERVER_PORT` по умолчанию 7070, а план писался под 8080.
   - **Пользователь без root:** `USER`. `DB_FILE` должен принадлежать ему, потому что SQLite открывает файл на запись.
   - **`HEALTHCHECK`** по `/api/health`: сначала проверить, есть ли `curl` в образе `eclipse-temurin:21-jre`.
@@ -120,7 +120,7 @@ README.md                               как запустить
 ## Проверка в конце
 
 1. `mvn clean verify` — все тесты зелёные, включая обновлённые тесты matcher'а.
-2. Локально: `java -jar web/target/web-1.0.0.jar` + локальная Ollama. На странице вставить текст из `ressources/acts/document` — тот же итоговый код, что у CLI `Main`. Загрузка `.docx` работает.
+2. Локально: `java -jar web/target/web-1.0.0.jar` + локальная Ollama. На странице вставить текст из `resources/acts/document` — тот же итоговый код, что у CLI `Main`. Загрузка `.docx` работает.
 3. Docker с нуля: `docker compose down -v && docker compose up --build` → модели скачались → `curl localhost:8080/api/health` возвращает `entries: 8261` → страница выдаёт тот же результат.
 4. Ошибки: остановить контейнер `ollama` → страница показывает понятную ошибку 503, а не зависает.
 5. Образ для amd64: `docker buildx build --platform linux/amd64 ...` собирается. Запуск под эмуляцией работает медленно, но работает.
@@ -208,8 +208,8 @@ README.md                               как запустить
 
 Python 3, только стандартная библиотека. Нужна запущенная Ollama с моделями. Запуск из корня проекта:
 ```bash
-python3 exp.py ressources/acts/DB_FILE sample.txt   # embeddings: с префиксами и без
-python3 llm.py ressources/acts/DB_FILE sample.txt   # модели × промпты
+python3 exp.py resources/acts/DB_FILE sample.txt   # embeddings: с префиксами и без
+python3 llm.py resources/acts/DB_FILE sample.txt   # модели × промпты
 ```
 Кандидаты в обоих скриптах — 9 кодов из вывода `EmbeddingRetriever`. Их названия берутся из `DB_FILE`.
 
