@@ -77,21 +77,39 @@ README.md                               как запустить
 
 Для статики в Javalin: `staticFiles` с `Location.CLASSPATH` и каталогом `/public`. Точный синтаксис для версии 7 посмотрите в документации.
 
+> **Решения от 2026-11-08:** вариант (а) — образ собираете вы, публикуете в registry, `DB_FILE` вшит в образ. Dockerfile и shade пишете вы, я ревьюю.
+> **Порядок:** shade → таймауты `OllamaClient` → Dockerfile + `docker run` с Ollama на хосте → compose → buildx amd64 + публикация → README.
+
 ### 5. Fat jar
-`maven-shade-plugin` в `web/pom.xml` с `mainClass=com.medicaltools.web.WebMain`. Проверка: `java -jar web/target/web-1.0.0.jar` поднимает сайт локально, с Ollama на хосте.
+`maven-shade-plugin` в `web/pom.xml` (в `~/.m2` уже есть), `mainClass=com.medicaltools.web.Main`. Проверка: `java -jar web/target/web-1.0.0.jar` поднимает сайт локально, с Ollama на хосте.
+- **`ServicesResourceTransformer`** обязателен: Jetty находит компоненты через `META-INF/services`, без transformer'а файлы из разных jar'ов перезаписывают друг друга. Jar соберётся, но при запуске упадёт.
+- **`ManifestResourceTransformer`** с `mainClass`. Тогда настройка `mainClass` в `maven-jar-plugin` не нужна.
+- **Исключить подписи** `META-INF/*.SF`, `*.DSA`, `*.RSA`, иначе будет `SecurityException: Invalid signature file digest`.
+
+### 5a. Таймауты `OllamaClient`
+Сейчас `HttpClient.newHttpClient()` создаётся без таймаутов: если Ollama зависнет, поток сервера ждёт бесконечно. Нужны `connectTimeout` и `HttpRequest.timeout(...)`, значение — из `AppConfig`, например `OLLAMA_TIMEOUT_SECONDS`, по умолчанию около 120. Таймаут должен давать `ConnectorException`, то есть 503 с понятным текстом. Первый запрос после старта медленный: Ollama загружает модель. `OLLAMA_KEEP_ALIVE` держит её в памяти дольше пяти минут по умолчанию.
 
 ### 6. Dockerfile
-- Stage `build`: `maven:3.9-eclipse-temurin-21`. Сначала скопировать только `pom.xml` модулей и выполнить `mvn dependency:go-offline`: этот слой кэшируется. Потом скопировать `src/` и выполнить `mvn -pl web -am package -DskipTests`.
-- Stage `run`: `eclipse-temurin:21-jre`. Скопировать jar и `ressources/acts/DB_FILE`, задать `ENV DB_FILE_PATH=/app/DB_FILE`, `EXPOSE 8080`, запуск `java -jar`.
-- `.dockerignore`: `target/`, `.git/`, `.idea/`, `.env`. **`DB_FILE` не игнорировать**: он нужен в контексте сборки, хотя исключён из git.
+- Stage `build`: `maven:3.9-eclipse-temurin-21`. ~~`mvn dependency:go-offline`~~: в многомодульном проекте он пытается скачать ваши `common` и `matcher` из Maven Central и падает. Вместо него cache mount BuildKit: `RUN --mount=type=cache,target=/root/.m2 mvn -pl web -am package -DskipTests`. Зависимости скачаются один раз и переживут пересборку.
+- Stage `run`: `eclipse-temurin:21-jre`. Скопировать jar и `ressources/acts/DB_FILE`, задать `ENV DB_FILE_PATH=/app/DB_FILE`, `EXPOSE`, запуск `java -jar`.
+  - **Порт:** выбрать одно значение. `SERVER_PORT` по умолчанию 7070, а план писался под 8080.
+  - **Пользователь без root:** `USER`. `DB_FILE` должен принадлежать ему, потому что SQLite открывает файл на запись.
+  - **`HEALTHCHECK`** по `/api/health`: сначала проверить, есть ли `curl` в образе `eclipse-temurin:21-jre`.
+- `.dockerignore`: `target/`, `.git/`, `.idea/`, `.env` (там ваши локальные пути с кавычками). **`DB_FILE` не игнорировать**: он нужен в контексте сборки, хотя исключён из git.
+- Javalin слушает на всех интерфейсах (`*:PORT`, проверено через `lsof`), поэтому в контейнере доступен снаружи. Строка `localhost` в логе ни на что не влияет.
 
 ### 7. docker-compose.yml
 - **`ollama`:** образ `ollama/ollama`, volume `ollama-models:/root/.ollama`, healthcheck `ollama list`.
-- **`ollama-pull`:** тот же образ, `OLLAMA_HOST=ollama:11434`, команда `ollama pull nomic-embed-text && ollama pull phi4-mini`, `depends_on: ollama (service_healthy)`. Модели скачиваются один раз в volume, около 2,5 ГБ.
+- **`ollama-pull`:** тот же образ, `OLLAMA_HOST=ollama:11434`, команда `ollama pull ${EMBED_MODEL} && ollama pull ${CHAT_MODEL}`, `depends_on: ollama (service_healthy)`. Модели скачиваются один раз в volume, около 2,5 ГБ. Имена моделей берутся из тех же переменных, что получает `app`: этап 2 может заменить phi4-mini на qwen3:4b.
 - **`app`:** `build: .`, порт `8080:8080`, `OLLAMA_BASE_URL=http://ollama:11434`, `depends_on: ollama-pull (service_completed_successfully)`.
 - **Mac с быстрой локальной Ollama:** вариант `OLLAMA_BASE_URL=http://host.docker.internal:11434 docker compose up app --no-deps` описать в README.
 
 **Важно:** эмбеддинги в `DB_FILE` посчитаны моделью `nomic-embed-text`. В контейнере `EMBED_MODEL` должен быть тем же, иначе векторы несравнимы.
+
+**GPU:** Docker на macOS не даёт контейнерам доступа к GPU (Metal), поэтому Ollama в compose на Mac работает только на CPU и заметно медленнее. Варианты:
+- **Mac:** `app` в Docker, Ollama на хосте (`host.docker.internal`, см. выше).
+- **Linux с NVIDIA:** `deploy.resources.reservations.devices` в сервисе `ollama` плюс NVIDIA Container Toolkit.
+- **Без GPU:** работает, но медленно. В README написать, сколько ждать.
 
 ### 8. Передача на другие машины
 Образ вшивает `DB_FILE`, поэтому собирают его у вас, а другим передают готовый образ.

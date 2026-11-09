@@ -1,5 +1,6 @@
 package com.medicaltools.common.config;
 
+import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
 
@@ -29,6 +30,11 @@ public final class AppConfig {
     public String chatModel()         { return orDefault("CHAT_MODEL", "phi4-mini"); }
     public String embedModel()        { return orDefault("EMBED_MODEL", "nomic-embed-text"); }
     public String serverPort()        { return orDefault("SERVER_PORT", "7070"); }
+    // сколько ждать установки соединения: Ollama не запущена / недоступна по сети
+    public Duration ollamaConnectTimeout() { return positiveSeconds("OLLAMA_CONNECT_TIMEOUT_SECONDS", 3); }
+    // сколько ждать ответа целиком: LLM на CPU думает долго, первый запрос ещё и грузит модель.
+    // Должно быть меньше TIMEOUT_MS во фронте (180 с), чтобы пользователь увидел ответ сервера
+    public Duration ollamaRequestTimeout() { return positiveSeconds("OLLAMA_REQUEST_TIMEOUT_SECONDS", 120); }
 
     public static String requireEnv(String name) {
         return require(System.getenv(), name);
@@ -49,6 +55,22 @@ public final class AppConfig {
     private String orDefault(String name, String defaultValue) {
         String value = env.get(name);
         return value == null || value.isBlank() ? defaultValue : value;
+    }
+
+    // кривое значение — ошибка с именем переменной, а не голый NumberFormatException;
+    // 0 и отрицательные отсекаем сразу: HttpRequest.timeout(...) упал бы на них только на первом запросе
+    private Duration positiveSeconds(String name, long defaultSeconds) {
+        String value = orDefault(name, String.valueOf(defaultSeconds)).trim();
+        long seconds;
+        try {
+            seconds = Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException(name + " must be a whole number of seconds, got: '" + value + "'");
+        }
+        if (seconds <= 0) {
+            throw new IllegalStateException(name + " must be positive, got: " + seconds);
+        }
+        return Duration.ofSeconds(seconds);
     }
 
     private String provider(String name, String defaultValue) {

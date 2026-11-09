@@ -2,6 +2,7 @@ package com.medicaltools.common.config;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -18,6 +19,25 @@ class AppConfigTest {
         assertEquals("http://localhost:11434", cfg.ollamaBaseUrl());
         assertEquals("phi4-mini", cfg.chatModel());
         assertEquals("nomic-embed-text", cfg.embedModel());
+    }
+
+    @Test
+    void parsesOllamaTimeouts() {
+        AppConfig defaults = new AppConfig(Map.of("DB_FILE_PATH", "/tmp/db"));
+        assertEquals(Duration.ofSeconds(3), defaults.ollamaConnectTimeout());
+        assertEquals(Duration.ofSeconds(120), defaults.ollamaRequestTimeout());
+
+        AppConfig custom = new AppConfig(Map.of("DB_FILE_PATH", "/tmp/db", "OLLAMA_REQUEST_TIMEOUT_SECONDS", " 30 "));
+        assertEquals(Duration.ofSeconds(30), custom.ollamaRequestTimeout());
+    }
+
+    @Test
+    void rejectsBadTimeoutsWithVariableName() {
+        for (String bad : new String[]{"abc", "0", "-5", "1.5"}) {
+            AppConfig cfg = new AppConfig(Map.of("DB_FILE_PATH", "/tmp/db", "OLLAMA_REQUEST_TIMEOUT_SECONDS", bad));
+            IllegalStateException e = assertThrows(IllegalStateException.class, cfg::ollamaRequestTimeout, bad);
+            assertTrue(e.getMessage().contains("OLLAMA_REQUEST_TIMEOUT_SECONDS"), e.getMessage());
+        }
     }
 
     @Test

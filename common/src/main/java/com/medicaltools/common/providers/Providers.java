@@ -24,16 +24,20 @@ public final class Providers {
 
     public static LlmConnector llm(AppConfig cfg) {
         return switch (cfg.llmProvider()) {
-            case "ollama" -> new OllamaLlmConnector(new OllamaClient(cfg.ollamaBaseUrl()), cfg.chatModel());
+            case "ollama" -> new OllamaLlmConnector(ollamaClient(cfg), cfg.chatModel());
             default -> throw unknown("LLM_PROVIDER", cfg.llmProvider(), "ollama");
         };
     }
 
     public static EmbeddingConnector embedding(AppConfig cfg) {
         return switch (cfg.embeddingProvider()) {
-            case "ollama" -> new OllamaEmbeddingConnector(new OllamaClient(cfg.ollamaBaseUrl()), cfg.embedModel());
+            case "ollama" -> new OllamaEmbeddingConnector(ollamaClient(cfg), cfg.embedModel());
             default -> throw unknown("EMBEDDING_PROVIDER", cfg.embeddingProvider(), "ollama");
         };
+    }
+
+    private static OllamaClient ollamaClient(AppConfig cfg) {
+        return new OllamaClient(cfg.ollamaBaseUrl(), cfg.ollamaConnectTimeout(), cfg.ollamaRequestTimeout());
     }
 
     private static IllegalArgumentException unknown(String variable, String value, String supported) {

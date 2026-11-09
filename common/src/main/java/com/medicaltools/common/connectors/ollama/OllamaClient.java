@@ -8,8 +8,11 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
 
 // общий HTTP/JSON-транспорт для Ollama-коннекторов (chat, embed)
 public final class OllamaClient {
@@ -17,11 +20,15 @@ public final class OllamaClient {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final String baseUrl;
+    private final Duration requestTimeout;
     private final HttpClient httpClient;
 
-    public OllamaClient(String baseUrl) {
+    // таймауты приходят снаружи (из Providers), как и baseUrl: клиент не знает, откуда берутся настройки
+    public OllamaClient(String baseUrl, Duration connectTimeout, Duration requestTimeout) {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-        this.httpClient = HttpClient.newHttpClient();
+        this.requestTimeout = requestTimeout;
+        // время ожидания соединения отслеживает сам HttpClient: не успел — send() бросит HttpConnectTimeoutException
+        this.httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
     }
 
     public JsonNode post(String path, Object body) {
@@ -30,6 +37,7 @@ public final class OllamaClient {
                     .POST(HttpRequest.BodyPublishers.ofString(MAPPER.writeValueAsString(body)))
                     .uri(URI.create(baseUrl + path))
                     .header("Content-Type", "application/json")
+                    .timeout(requestTimeout)   // ответ целиком не пришёл за это время → HttpTimeoutException
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
@@ -37,6 +45,14 @@ public final class OllamaClient {
                         + ": " + abbreviate(response.body()));
             }
             return MAPPER.readTree(response.body());
+        // порядок важен: Java берёт первый подходящий catch, поэтому подклассы — раньше IOException.
+        // HttpConnectTimeoutException extends HttpTimeoutException extends IOException
+        } catch (HttpConnectTimeoutException e) {
+            throw new ConnectorException("Ollama at " + baseUrl + " did not accept the connection within "
+                    + httpClient.connectTimeout().map(Duration::toSeconds).orElse(0L) + " s (is it running?)", e);
+        } catch (HttpTimeoutException e) {
+            throw new ConnectorException("Ollama did not answer " + path + " within "
+                    + requestTimeout.toSeconds() + " s", e);
         } catch (ConnectException e) {
             throw new ConnectorException("Ollama is not reachable at " + baseUrl + " (is it running?)", e);
         } catch (IOException e) {
