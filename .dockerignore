@@ -1,0 +1,10 @@
+**/target
+.git/
+.idea/
+.env
+
+resources/acts/*.xls
+resources/acts/document
+sample.txt
+
+
