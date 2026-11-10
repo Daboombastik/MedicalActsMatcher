@@ -9,14 +9,14 @@ import com.medicaltools.matcher.LlmMatcher;
 import com.medicaltools.matcher.MatchingPipeline;
 import com.medicaltools.web.handlers.ErrorHandlers;
 import com.medicaltools.web.handlers.Handlers;
-import com.fasterxml.jackson.databind.cfg.CoercionAction;
-import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
-import com.fasterxml.jackson.databind.type.LogicalType;
 import io.javalin.Javalin;
 import io.javalin.http.staticfiles.Location;
-import io.javalin.json.JavalinJackson;
+import io.javalin.json.JavalinJackson3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.databind.cfg.CoercionAction;
+import tools.jackson.databind.cfg.CoercionInputShape;
+import tools.jackson.databind.type.LogicalType;
 
 import java.util.List;
 
@@ -58,11 +58,12 @@ public class Main {
         Javalin.create(conf -> {
             conf.http.prefer405over404 = true;   // GET /api/match -> 405, а не 404
             // строгий Jackson: {"text": 42} — ошибка 400, а не тихое превращение числа в строку "42"
-            conf.jsonMapper(new JavalinJackson().updateMapper(mapper -> mapper
-                    .coercionConfigFor(LogicalType.Textual)
-                    .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
-                    .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
-                    .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail)));
+            // Jackson 3: маппер неизменяемый, настройки задаются на builder'е
+            conf.jsonMapper(new JavalinJackson3().updateMapper(builder -> builder
+                    .withCoercionConfig(LogicalType.Textual, coercion -> coercion
+                            .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+                            .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+                            .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))));
             conf.requestLogger.http((ctx, ms) ->
                     log.info("{} {} -> {} in {} ms", ctx.method(), ctx.path(), ctx.status().getCode(), Math.round(ms)));
             ErrorHandlers.register(conf.routes);

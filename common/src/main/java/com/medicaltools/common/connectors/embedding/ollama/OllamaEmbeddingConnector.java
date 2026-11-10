@@ -1,6 +1,6 @@
 package com.medicaltools.common.connectors.embedding.ollama;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.medicaltools.common.connectors.ConnectorException;
 import com.medicaltools.common.connectors.embedding.EmbeddingConnector;
 import com.medicaltools.common.connectors.ollama.OllamaClient;

@@ -1,7 +1,8 @@
 package com.medicaltools.common.connectors.ollama;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.medicaltools.common.connectors.ConnectorException;
 
 import java.io.IOException;
@@ -55,6 +56,10 @@ public final class OllamaClient {
             throw new ConnectorException("Ollama is not reachable at " + baseUrl + " (is it running?)", e);
         } catch (IOException e) {
             throw new ConnectorException("Ollama request to " + baseUrl + path + " failed: " + e, e);
+        // в Jackson 3 ошибки JSON unchecked (JacksonException extends RuntimeException) и больше
+        // не попадают в catch IOException: без этого кривой ответ Ollama стал бы 500, а не 503
+        } catch (JacksonException e) {
+            throw new ConnectorException("Ollama " + path + " returned invalid JSON: " + e.getOriginalMessage(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ConnectorException("Ollama request to " + path + " interrupted", e);

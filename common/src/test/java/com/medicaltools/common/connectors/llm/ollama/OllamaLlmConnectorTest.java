@@ -1,6 +1,6 @@
 package com.medicaltools.common.connectors.llm.ollama;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.medicaltools.common.connectors.ConnectorException;
 import org.junit.jupiter.api.Test;
 

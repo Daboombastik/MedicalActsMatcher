@@ -39,6 +39,7 @@ class OllamaClientTest {
             respond(exchange, 200, "{}");
         });
         server.createContext("/fail", exchange -> respond(exchange, 500, "model not found"));
+        server.createContext("/html", exchange -> respond(exchange, 200, "<html>proxy error</html>"));
         server.start();
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
@@ -76,6 +77,13 @@ class OllamaClientTest {
         OllamaClient client = new OllamaClient(startServer(0), CONNECT, Duration.ofSeconds(5));
         ConnectorException e = assertThrows(ConnectorException.class, () -> client.post("/fail", Map.of()));
         assertTrue(e.getMessage().contains("HTTP 500"), e.getMessage());
+    }
+
+    @Test
+    void invalidJsonBecomesConnectorException() throws IOException {
+        OllamaClient client = new OllamaClient(startServer(0), CONNECT, Duration.ofSeconds(5));
+        ConnectorException e = assertThrows(ConnectorException.class, () -> client.post("/html", Map.of()));
+        assertTrue(e.getMessage().contains("returned invalid JSON"), e.getMessage());
     }
 
     @Test

@@ -1,6 +1,5 @@
 package com.medicaltools.web.handlers;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.medicaltools.matcher.MatchingPipeline;
 import com.medicaltools.web.dto.MatchRequest;
 import com.medicaltools.web.dto.MatchResponse;
@@ -11,6 +10,7 @@ import io.javalin.http.HttpStatus;
 import io.javalin.http.NotFoundResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
 
 import java.util.Map;
 
@@ -94,11 +94,11 @@ public final class Handlers {
     private static String describe(Exception e) {
         // Javalin может завернуть исключение Jackson — ищем его в цепочке причин
         for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof JsonProcessingException jpe) {
-                String message = jpe.getOriginalMessage();
-                if (jpe.getLocation() != null) {
-                    message += " (line " + jpe.getLocation().getLineNr()
-                            + ", column " + jpe.getLocation().getColumnNr() + ")";
+            if (t instanceof JacksonException je) {
+                String message = je.getOriginalMessage();
+                if (je.getLocation() != null) {
+                    message += " (line " + je.getLocation().getLineNr()
+                            + ", column " + je.getLocation().getColumnNr() + ")";
                 }
                 if (message.contains("CTRL-CHAR")) {
                     message += ". Line breaks inside a JSON string must be escaped as \\n"
