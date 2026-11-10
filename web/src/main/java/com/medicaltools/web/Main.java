@@ -35,12 +35,8 @@ public class Main {
     }
 
     private static void start() {
+        // конфигурацию каждого коннектора логирует Providers при его создании
         AppConfig config = AppConfig.fromEnv();
-        log.info("DB: {} ({}), LLM: {} / {}, embeddings: {} / {}, Ollama: {}",
-                config.dbPath(), config.dbProvider(),
-                config.llmProvider(), config.chatModel(),
-                config.embeddingProvider(), config.embedModel(),
-                config.ollamaBaseUrl());
 
         List<NomenclatureEntry> nomenclature;
         try (NomenclatureDbConnector db = Providers.db(config)) {

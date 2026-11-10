@@ -56,34 +56,35 @@ class OllamaClientTest {
 
     @Test
     void returnsParsedJson() throws IOException {
-        OllamaClient client = new OllamaClient(startServer(0), CONNECT, Duration.ofSeconds(5));
+        OllamaClient client = new OllamaClient("LLM", startServer(0), CONNECT, Duration.ofSeconds(5));
         assertTrue(client.post("/ok", Map.of()).path("done").asBoolean());
     }
 
     @Test
     void slowAnswerBecomesConnectorExceptionWithTimeoutInMessage() throws IOException {
-        OllamaClient client = new OllamaClient(startServer(3_000), CONNECT, Duration.ofSeconds(1));
+        OllamaClient client = new OllamaClient("LLM", startServer(3_000), CONNECT, Duration.ofSeconds(1));
 
         long started = System.nanoTime();
         ConnectorException e = assertThrows(ConnectorException.class, () -> client.post("/slow", Map.of()));
         long elapsedMs = (System.nanoTime() - started) / 1_000_000;
 
-        assertTrue(e.getMessage().contains("did not answer /slow within 1 s"), e.getMessage());
+        assertEquals("LLM connector error: request timeout", e.getMessage());
+        assertInstanceOf(java.net.http.HttpTimeoutException.class, e.getCause());   // подробности — в cause
         assertTrue(elapsedMs < 2_500, "должны были сдаться через ~1 с, а ждали " + elapsedMs + " мс");
     }
 
     @Test
     void non2xxBecomesConnectorException() throws IOException {
-        OllamaClient client = new OllamaClient(startServer(0), CONNECT, Duration.ofSeconds(5));
+        OllamaClient client = new OllamaClient("LLM", startServer(0), CONNECT, Duration.ofSeconds(5));
         ConnectorException e = assertThrows(ConnectorException.class, () -> client.post("/fail", Map.of()));
-        assertTrue(e.getMessage().contains("HTTP 500"), e.getMessage());
+        assertEquals("LLM connector error: HTTP 500 model not found", e.getMessage());
     }
 
     @Test
     void invalidJsonBecomesConnectorException() throws IOException {
-        OllamaClient client = new OllamaClient(startServer(0), CONNECT, Duration.ofSeconds(5));
+        OllamaClient client = new OllamaClient("LLM", startServer(0), CONNECT, Duration.ofSeconds(5));
         ConnectorException e = assertThrows(ConnectorException.class, () -> client.post("/html", Map.of()));
-        assertTrue(e.getMessage().contains("returned invalid JSON"), e.getMessage());
+        assertEquals("LLM connector error: invalid JSON", e.getMessage());
     }
 
     @Test
@@ -92,8 +93,8 @@ class OllamaClientTest {
         try (ServerSocket socket = new ServerSocket(0)) {
             freePort = socket.getLocalPort();   // порт свободен, но никто не слушает
         }
-        OllamaClient client = new OllamaClient("http://127.0.0.1:" + freePort, CONNECT, Duration.ofSeconds(5));
+        OllamaClient client = new OllamaClient("LLM", "http://127.0.0.1:" + freePort, CONNECT, Duration.ofSeconds(5));
         ConnectorException e = assertThrows(ConnectorException.class, () -> client.post("/ok", Map.of()));
-        assertTrue(e.getMessage().contains("not reachable"), e.getMessage());
+        assertEquals("LLM connector error: not reachable (is it running?)", e.getMessage());
     }
 }

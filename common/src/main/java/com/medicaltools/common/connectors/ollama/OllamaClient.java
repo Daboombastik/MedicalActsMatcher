@@ -20,12 +20,16 @@ public final class OllamaClient {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
+    private final String errorPrefix;
     private final String baseUrl;
     private final Duration requestTimeout;
     private final HttpClient httpClient;
 
-    // таймауты приходят снаружи (из Providers), как и baseUrl: клиент не знает, откуда берутся настройки
-    public OllamaClient(String baseUrl, Duration connectTimeout, Duration requestTimeout) {
+    // name — роль клиента ("LLM", "Embedding"): один класс обслуживает оба коннектора, и в ошибке
+    // должно быть видно, какой из них упал. Остальное (URL, таймауты) приходит из конфига через Providers
+    // и пишется в лог при старте — в сообщениях об ошибках его не повторяем
+    public OllamaClient(String name, String baseUrl, Duration connectTimeout, Duration requestTimeout) {
+        this.errorPrefix = name + " connector error: ";
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.requestTimeout = requestTimeout;
         this.httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
@@ -41,29 +45,37 @@ public final class OllamaClient {
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) {
-                throw new ConnectorException("Ollama " + path + " returned HTTP " + response.statusCode()
-                        + ": " + abbreviate(response.body()));
+                // код и тело известны только сейчас, в конфиге их нет — оставляем в сообщении
+                // (например, HTTP 404 {"error":"model 'qwen3:4b' not found"})
+                throw new ConnectorException(errorPrefix + "HTTP " + response.statusCode()
+                        + " " + abbreviate(response.body()));
             }
             return MAPPER.readTree(response.body());
-        // HttpConnectTimeoutException extends HttpTimeoutException extends IOException
-        } catch (HttpConnectTimeoutException e) {
-            throw new ConnectorException("Ollama at " + baseUrl + " did not accept the connection within "
-                    + httpClient.connectTimeout().map(Duration::toSeconds).orElse(0L) + " s (is it running?)", e);
-        } catch (HttpTimeoutException e) {
-            throw new ConnectorException("Ollama did not answer " + path + " within "
-                    + requestTimeout.toSeconds() + " s", e);
-        } catch (ConnectException e) {
-            throw new ConnectorException("Ollama is not reachable at " + baseUrl + " (is it running?)", e);
-        } catch (IOException e) {
-            throw new ConnectorException("Ollama request to " + baseUrl + path + " failed: " + e, e);
-        // в Jackson 3 ошибки JSON unchecked (JacksonException extends RuntimeException) и больше
-        // не попадают в catch IOException: без этого кривой ответ Ollama стал бы 500, а не 503
-        } catch (JacksonException e) {
-            throw new ConnectorException("Ollama " + path + " returned invalid JSON: " + e.getOriginalMessage(), e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new ConnectorException("Ollama request to " + path + " interrupted", e);
+        // JacksonException в Jackson 3 unchecked (extends RuntimeException) — ловим явно,
+        // иначе кривой ответ Ollama стал бы 500, а не 503.
+        // ConnectorException для не-2xx сюда не попадает: она не IOException и не JacksonException
+        } catch (IOException | InterruptedException | JacksonException e) {
+            throw toConnectorException(e);
         }
+    }
+
+    // короткое сообщение для пользователя; подробности — в cause (ErrorHandlers логирует стектрейс)
+    private ConnectorException toConnectorException(Exception e) {
+        // порядок важен: подклассы раньше суперклассов, иначе компилятор скажет "dominated by a preceding case label".
+        // HttpConnectTimeoutException extends HttpTimeoutException extends IOException
+        String reason = switch (e) {
+            case HttpConnectTimeoutException ex -> "connection timeout";
+            case HttpTimeoutException ex -> "request timeout";
+            case ConnectException ex -> "not reachable (is it running?)";
+            case JacksonException ex -> "invalid JSON";
+            case InterruptedException ex -> {
+                Thread.currentThread().interrupt();   // восстановить флаг прерывания — поэтому блок с yield
+                yield "request interrupted";
+            }
+            // Exception не sealed — default обязателен; сюда попадают прочие IOException
+            default -> "request failed";
+        };
+        return new ConnectorException(errorPrefix + reason, e);
     }
 
     static String abbreviate(String s) {
