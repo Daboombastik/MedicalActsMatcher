@@ -2,6 +2,7 @@ package com.medicaltools.common.connectors.llm.ollama;
 
 import tools.jackson.databind.JsonNode;
 import com.medicaltools.common.connectors.ConnectorException;
+import com.medicaltools.common.connectors.ConnectorFailure;
 import com.medicaltools.common.connectors.llm.LlmConnector;
 import com.medicaltools.common.connectors.ollama.OllamaClient;
 
@@ -36,7 +37,8 @@ public final class OllamaLlmConnector implements LlmConnector {
     static String extractContent(JsonNode response) {
         JsonNode content = response.path("message").path("content");
         if (!content.isTextual()) {
-            throw new ConnectorException("Unexpected Ollama chat response: " + response);
+            throw new ConnectorException(ConnectorFailure.INVALID_RESPONSE,
+                    "Unexpected Ollama chat response: " + response);
         }
         return content.asText();
     }

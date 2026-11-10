@@ -71,11 +71,23 @@ async function match(text) {
     }
 }
 
-// тело ошибки — наш ApiError {"status","error","message"}, но за прокси может прийти и HTML
+// ApiError.failure (ConnectorFailure на сервере) → текст для врача. Английский message остаётся для логов
+const FAILURE_MESSAGES = {
+    CONNECTION_TIMEOUT: "Le service d'IA ne répond pas (connexion impossible dans le délai imparti).",
+    REQUEST_TIMEOUT: "Le modèle n'a pas répondu à temps. Réessayez, ou raccourcissez le texte.",
+    NOT_REACHABLE: "Le service d'IA est injoignable. Est-il démarré ?",
+    HTTP_ERROR: "Le service d'IA a renvoyé une erreur.",
+    INVALID_RESPONSE: "Réponse inattendue du service d'IA.",
+    INTERRUPTED: 'La requête a été interrompue.',
+    FAILED: 'Un service interne a échoué. Réessayez plus tard.',
+};
+
+// тело ошибки — наш ApiError {"status","error","message","failure"?}, но за прокси может прийти и HTML
 async function errorMessage(res) {
     try {
         const body = await res.json();
-        return body.message || `${res.status} ${res.statusText}`;
+        // неизвестный код (сервер новее фронта) — показываем исходное сообщение
+        return FAILURE_MESSAGES[body.failure] || body.message || `${res.status} ${res.statusText}`;
     } catch {
         return `${res.status} ${res.statusText}`;
     }
