@@ -2,6 +2,7 @@ package com.medicaltools.common.connectors.llm.ollama;
 
 import tools.jackson.databind.ObjectMapper;
 import com.medicaltools.common.connectors.ConnectorException;
+import com.medicaltools.common.connectors.ConnectorFailure;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,8 +22,9 @@ class OllamaLlmConnectorTest {
 
     @Test
     void rejectsUnexpectedResponse() throws Exception {
-        assertThrows(ConnectorException.class,
+        ConnectorException e = assertThrows(ConnectorException.class,
                 () -> OllamaLlmConnector.extractContent(mapper.readTree("{\"error\":\"model not found\"}")));
+        assertEquals(ConnectorFailure.INVALID_RESPONSE, e.failure());
     }
 
     @Test

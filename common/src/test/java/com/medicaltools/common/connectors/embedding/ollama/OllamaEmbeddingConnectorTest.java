@@ -2,6 +2,7 @@ package com.medicaltools.common.connectors.embedding.ollama;
 
 import tools.jackson.databind.ObjectMapper;
 import com.medicaltools.common.connectors.ConnectorException;
+import com.medicaltools.common.connectors.ConnectorFailure;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -20,7 +21,8 @@ class OllamaEmbeddingConnectorTest {
 
     @Test
     void rejectsMissingEmbeddings() throws Exception {
-        assertThrows(ConnectorException.class,
+        ConnectorException e = assertThrows(ConnectorException.class,
                 () -> OllamaEmbeddingConnector.extractEmbedding(mapper.readTree("{\"embeddings\":[]}")));
+        assertEquals(ConnectorFailure.INVALID_RESPONSE, e.failure());
     }
 }

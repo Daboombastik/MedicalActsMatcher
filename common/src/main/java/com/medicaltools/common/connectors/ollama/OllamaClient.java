@@ -4,6 +4,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.medicaltools.common.connectors.ConnectorException;
+import com.medicaltools.common.connectors.ConnectorFailure;
 
 import java.io.IOException;
 import java.net.ConnectException;
@@ -47,8 +48,8 @@ public final class OllamaClient {
             if (response.statusCode() / 100 != 2) {
                 // код и тело известны только сейчас, в конфиге их нет — оставляем в сообщении
                 // (например, HTTP 404 {"error":"model 'qwen3:4b' not found"})
-                throw new ConnectorException(errorPrefix + "HTTP " + response.statusCode()
-                        + " " + abbreviate(response.body()));
+                throw new ConnectorException(ConnectorFailure.HTTP_ERROR,
+                        errorPrefix + "HTTP " + response.statusCode() + " " + abbreviate(response.body()));
             }
             return MAPPER.readTree(response.body());
         // JacksonException в Jackson 3 unchecked (extends RuntimeException) — ловим явно,
@@ -63,19 +64,19 @@ public final class OllamaClient {
     private ConnectorException toConnectorException(Exception e) {
         // порядок важен: подклассы раньше суперклассов, иначе компилятор скажет "dominated by a preceding case label".
         // HttpConnectTimeoutException extends HttpTimeoutException extends IOException
-        String reason = switch (e) {
-            case HttpConnectTimeoutException ex -> "connection timeout";
-            case HttpTimeoutException ex -> "request timeout";
-            case ConnectException ex -> "not reachable (is it running?)";
-            case JacksonException ex -> "invalid JSON";
+        ConnectorFailure failure = switch (e) {
+            case HttpConnectTimeoutException ex -> ConnectorFailure.CONNECTION_TIMEOUT;
+            case HttpTimeoutException ex -> ConnectorFailure.REQUEST_TIMEOUT;
+            case ConnectException ex -> ConnectorFailure.NOT_REACHABLE;
+            case JacksonException ex -> ConnectorFailure.INVALID_RESPONSE;
             case InterruptedException ex -> {
                 Thread.currentThread().interrupt();   // восстановить флаг прерывания — поэтому блок с yield
-                yield "request interrupted";
+                yield ConnectorFailure.INTERRUPTED;
             }
             // Exception не sealed — default обязателен; сюда попадают прочие IOException
-            default -> "request failed";
+            default -> ConnectorFailure.FAILED;
         };
-        return new ConnectorException(errorPrefix + reason, e);
+        return new ConnectorException(failure, errorPrefix + failure.description(), e);
     }
 
     static String abbreviate(String s) {
