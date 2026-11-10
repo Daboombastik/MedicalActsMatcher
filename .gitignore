@@ -36,10 +36,9 @@ target/
 .DS_Store
 Thumbs.db
 
-# Env
-.env
-*.env
-
 # SQLite
 *.db
 *.sqlite
+# SQLite database built by parser (ImportMain/EmbedMain)
+resources/acts/DB_FILE
+/.mcp.json

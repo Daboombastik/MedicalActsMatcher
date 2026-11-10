@@ -1,0 +1,116 @@
+'use strict';
+
+// LLM на CPU может думать долго, но не бесконечно
+const TIMEOUT_MS = 180_000;
+
+const form = document.getElementById('match-form');
+const textArea = document.getElementById('text');
+const submitButton = document.getElementById('submit');
+const cancelButton = document.getElementById('cancel');
+const statusEl = document.getElementById('status');
+const errorEl = document.getElementById('error');
+const notFoundEl = document.getElementById('not-found');
+const resultEl = document.getElementById('result');
+
+let controller = null;   // AbortController текущего запроса
+let timer = null;        // setInterval секундомера
+
+form.addEventListener('submit', async (event) => {
+    event.preventDefault();   // иначе браузер перезагрузит страницу
+    const text = textArea.value.trim();
+    if (!text) {
+        showError('Le texte est vide.');
+        return;
+    }
+    await match(text);
+});
+
+// Ctrl+Enter / ⌘+Enter — отправка без мыши
+textArea.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        form.requestSubmit();
+    }
+});
+
+cancelButton.addEventListener('click', () => controller?.abort('cancelled'));
+
+async function match(text) {
+    clearOutput();
+    setLoading(true);
+    controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort('timeout'), TIMEOUT_MS);
+    try {
+        const res = await fetch('/api/match', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({text}),   // \n, кавычки и пр. экранирует сам
+            signal: controller.signal,
+        });
+
+        // fetch НЕ бросает исключение на 4xx/5xx — статус проверяем сами
+        if (res.ok) {
+            showResult(await res.json());
+        } else if (res.status === 404) {
+            notFoundEl.hidden = false;      // «не найдено» — не ошибка
+        } else {
+            showError(await errorMessage(res));
+        }
+    } catch (e) {
+        // сюда попадаем только при сетевой ошибке или отмене
+        if (controller.signal.aborted) {
+            showError(controller.signal.reason === 'timeout'
+                ? `Pas de réponse après ${TIMEOUT_MS / 1000} s.`
+                : 'Requête annulée.');
+        } else {
+            showError('Le serveur ne répond pas. Est-il démarré ?');
+        }
+    } finally {
+        clearTimeout(timeout);
+        controller = null;
+        setLoading(false);
+    }
+}
+
+// тело ошибки — наш ApiError {"status","error","message"}, но за прокси может прийти и HTML
+async function errorMessage(res) {
+    try {
+        const body = await res.json();
+        return body.message || `${res.status} ${res.statusText}`;
+    } catch {
+        return `${res.status} ${res.statusText}`;
+    }
+}
+
+// данные с сервера вставляем только через textContent, не innerHTML — защита от XSS
+function showResult(data) {
+    document.getElementById('result-code').textContent = data.code;
+    document.getElementById('result-name').textContent = data.name;
+    resultEl.hidden = false;
+}
+
+function showError(message) {
+    errorEl.textContent = message;
+    errorEl.hidden = false;
+}
+
+function clearOutput() {
+    errorEl.hidden = true;
+    notFoundEl.hidden = true;
+    resultEl.hidden = true;
+}
+
+function setLoading(loading) {
+    submitButton.disabled = loading;   // защита от двойной отправки
+    cancelButton.hidden = !loading;
+    clearInterval(timer);
+    if (loading) {
+        const started = Date.now();
+        const tick = () => {
+            statusEl.textContent = `Recherche… ${Math.floor((Date.now() - started) / 1000)} s`;
+        };
+        tick();
+        timer = setInterval(tick, 1000);
+    } else {
+        statusEl.textContent = '';
+    }
+}

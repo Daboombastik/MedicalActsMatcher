@@ -21,23 +21,9 @@
       <version>${project.version}</version>
     </dependency>
     <dependency>
-      <groupId>org.apache.poi</groupId>
-      <artifactId>poi-ooxml</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.xerial</groupId>
-      <artifactId>sqlite-jdbc</artifactId>
-    </dependency>
-    <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
     </dependency>
-      <dependency>
-          <groupId>com.medicaltools</groupId>
-          <artifactId>parser</artifactId>
-          <version>1.0.0</version>
-          <scope>compile</scope>
-      </dependency>
   </dependencies>
 
   <build>
@@ -48,7 +34,7 @@
         <configuration>
           <archive>
             <manifest>
-              <mainClass>ActMatcher</mainClass>
+              <mainClass>com.medicaltools.matcher.Main</mainClass>
             </manifest>
           </archive>
         </configuration>

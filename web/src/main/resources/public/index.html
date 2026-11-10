@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Medical Acts Matcher</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+<main>
+    <h1>Medical Acts Matcher</h1>
+    <p class="hint">Collez le compte rendu — le service propose le code CCAM correspondant.</p>
+
+    <form id="match-form">
+        <label for="text">Texte du compte rendu</label>
+        <textarea id="text" name="text" required placeholder="EVOLUTION DANS LE SERVICE…"></textarea>
+        <div class="actions">
+            <button type="submit" id="submit">Rechercher</button>
+            <button type="button" id="cancel" hidden>Annuler</button>
+            <span id="status" class="status" aria-live="polite"></span>
+        </div>
+    </form>
+
+    <!-- блоки ответа: по умолчанию скрыты, app.js показывает нужный -->
+    <section id="error" class="message error" role="alert" hidden></section>
+    <section id="not-found" class="message neutral" hidden>Aucun code CCAM correspondant trouvé.</section>
+
+    <section id="result" class="result" hidden>
+        <div class="code" id="result-code"></div>
+        <div class="name" id="result-name"></div>
+    </section>
+</main>
+</body>
+</html>
