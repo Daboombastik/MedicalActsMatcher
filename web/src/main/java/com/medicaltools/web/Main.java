@@ -14,6 +14,7 @@ import com.medicaltools.matcher.TermDictionary;
 import com.medicaltools.web.handlers.CorrectionLog;
 import com.medicaltools.web.handlers.ErrorHandlers;
 import com.medicaltools.web.handlers.Handlers;
+import com.sun.net.httpserver.*;
 import io.javalin.Javalin;
 import io.javalin.http.staticfiles.Location;
 import io.javalin.json.JavalinJackson3;
@@ -23,10 +24,13 @@ import tools.jackson.databind.cfg.CoercionAction;
 import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.type.LogicalType;
 
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executors;
 
 public class Main {
 
@@ -82,6 +86,8 @@ public class Main {
 
         var handlers = new Handlers(pipelines, entries, categories, new CorrectionLog(Path.of(config.cim10CorrectionsPath())));
 
+        startServer();
+
         Javalin.create(conf -> {
             conf.http.prefer405over404 = true;   // GET /api/match -> 405, а не 404
             // строгий Jackson: {"text": 42} — ошибка 400, а не тихое превращение числа в строку "42"
@@ -102,5 +108,32 @@ public class Main {
             conf.concurrency.useVirtualThreads = true;
             conf.staticFiles.add("/public", Location.CLASSPATH);
         }).start(Integer.parseInt(config.serverPort()));
+    }
+
+    private static void startServer() {
+        try {
+            InetSocketAddress address = new InetSocketAddress(8080);
+            HttpServer server = HttpServer.create(address, 100);
+            HttpHandler handler = e -> {
+                try (e) {
+                    if (e.getRequestURI().getPath().equals("/api/health") && e.getRequestMethod().equals("GET")) {
+                        byte[] input = e.getRequestBody().readAllBytes();
+                        System.out.printf("Input:%s%n%s%n",
+                                new String(input, StandardCharsets.UTF_8), e.getRequestMethod());
+
+                        byte[] body = "OK".getBytes(StandardCharsets.UTF_8);
+                        e.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+                        e.sendResponseHeaders(200, body.length);
+                        e.getResponseBody().write(body);
+                    }
+                    HttpHandlers.of(405, Headers.of("Allow", "GET"),"");
+                }
+            };
+            server.createContext("/api/health", handler);
+            server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+            server.start();
+        } catch (Exception e) {
+            System.out.println("Failed to start server: " + e.getMessage());
+        }
     }
 }
