@@ -11,7 +11,7 @@ public class ImportMain {
     public static void main(String[] args) {
         AppConfig config = AppConfig.fromEnv();
 
-        Parser<NomenclatureEntry> parser = new XlsNomenclatureParser();
+        Parser<NomenclatureEntry> parser = new CcamParser();
         List<NomenclatureEntry> acts = parser.parse(config.actsPath());
         System.out.println("Parsed: " + acts.size() + " entries");
 

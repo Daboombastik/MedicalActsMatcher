@@ -15,7 +15,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 
-public class XlsNomenclatureParser implements Parser<NomenclatureEntry> {
+public class CcamParser implements Parser<NomenclatureEntry> {
 
     @Override
     public List<NomenclatureEntry> parse(String path) {
