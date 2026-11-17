@@ -1,5 +1,6 @@
 package com.medicaltools.matcher;
 
+import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +16,7 @@ class LlmMatcherTest {
             new NomenclatureEntry("DDPF002", "Désobstruction d'une occlusion coronaire", null));
 
     private static Optional<String> matchCode(String answer) {
-        return new LlmMatcher(new FakeLlmConnector(answer))
+        return new LlmMatcher(new FakeLlmConnector(answer), Nomenclature.CCAM)
                 .match("texte", CANDIDATES)
                 .map(NomenclatureEntry::code);
     }
@@ -24,6 +25,11 @@ class LlmMatcherTest {
     void returnsCandidateNamedByModel() {
         assertEquals(Optional.of("DDPF002"), matchCode("DDPF002"));
         assertEquals(Optional.of("DDPF002"), matchCode("  Le code est : DDPF002.\n"));
+    }
+
+    @Test
+    void acceptsLowercaseCode() {
+        assertEquals(Optional.of("DDPF002"), matchCode("ddpf002"));
     }
 
     @Test
@@ -41,7 +47,7 @@ class LlmMatcherTest {
     @Test
     void promptContainsTextAndCandidates() {
         var llm = new FakeLlmConnector("AUCUN");
-        new LlmMatcher(llm).match("Angioplastie coronaire", CANDIDATES);
+        new LlmMatcher(llm, Nomenclature.CCAM).match("Angioplastie coronaire", CANDIDATES);
         assertTrue(llm.lastPrompt.contains("Angioplastie coronaire"));
         assertTrue(llm.lastPrompt.contains("DDAF006|Dilatation intraluminale d'un vaisseau coronaire"));
     }

@@ -2,6 +2,7 @@ package com.medicaltools.matcher;
 
 import com.medicaltools.common.config.AppConfig;
 import com.medicaltools.common.connectors.db.NomenclatureDbConnector;
+import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.providers.Providers;
 
@@ -28,7 +29,7 @@ public class Main {
 
         MatchingPipeline pipeline = new MatchingPipeline(
                 new EmbeddingRetriever(Providers.embedding(config), nomenclature),
-                new LlmMatcher(Providers.llm(config)),
+                new LlmMatcher(Providers.llm(config), Nomenclature.CCAM),
                 TOP_K);
 //        альтернатива без LLM/эмбеддингов:
 //        new MatchingPipeline(new TokenOverlapRetriever(nomenclature), new TokenOverlapMatcher(), TOP_K);

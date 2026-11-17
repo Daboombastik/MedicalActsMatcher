@@ -2,6 +2,7 @@ package com.medicaltools.web;
 
 import com.medicaltools.common.config.AppConfig;
 import com.medicaltools.common.connectors.db.NomenclatureDbConnector;
+import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.providers.Providers;
 import com.medicaltools.matcher.EmbeddingRetriever;
@@ -46,7 +47,7 @@ public class Main {
 
         MatchingPipeline pipeline = new MatchingPipeline(
                 new EmbeddingRetriever(Providers.embedding(config), nomenclature),
-                new LlmMatcher(Providers.llm(config)),
+                new LlmMatcher(Providers.llm(config), Nomenclature.CCAM),
                 30);
 
         var handlers = new Handlers(pipeline, nomenclature.size());

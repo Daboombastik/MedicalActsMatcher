@@ -1,5 +1,6 @@
 package com.medicaltools.matcher;
 
+import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +20,7 @@ class MatchingPipelineTest {
 
         var pipeline = new MatchingPipeline(
                 new EmbeddingRetriever(new FakeEmbeddingConnector(0, 1), nomenclature),
-                new LlmMatcher(llm),
+                new LlmMatcher(llm, Nomenclature.CCAM),
                 1);
 
         assertEquals(Optional.of("BBBB002"), pipeline.match("texte").map(NomenclatureEntry::code));
@@ -30,7 +31,7 @@ class MatchingPipelineTest {
     @Test
     void skipsMatcherWhenNoCandidates() {
         var llm = new FakeLlmConnector("AAAA001");
-        var pipeline = new MatchingPipeline(new TokenOverlapRetriever(List.of()), new LlmMatcher(llm), 5);
+        var pipeline = new MatchingPipeline(new TokenOverlapRetriever(List.of()), new LlmMatcher(llm, Nomenclature.CCAM), 5);
         assertEquals(Optional.empty(), pipeline.match("texte"));
         assertNull(llm.lastPrompt);
     }
