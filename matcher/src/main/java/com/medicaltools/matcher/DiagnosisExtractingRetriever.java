@@ -19,6 +19,9 @@ public class DiagnosisExtractingRetriever implements CandidateRetriever {
     static final int MAX_DIAGNOSES = 8;
     // маркеры списка, которые модель любит ставить: "- ", "* ", "• ", "1. ", "2) "
     private static final Pattern LIST_MARKER = Pattern.compile("^\\s*(?:[-*•]+|\\d+[.)])\\s*");
+    // модель дописывает код, хотя просили без кодов: "Maladie coronarienne (ICD-10: I25.10)", "Occlusion (I25.510)" —
+    // для поиска это шум; скобки с обычным текстом не трогаем
+    private static final Pattern CODE_NOTE = Pattern.compile("\\s*\\([^)]*(?:(?i:ICD|CIM)|\\b[A-Z]\\d{2})[^)]*\\)");
 
     private final LlmConnector llm;
     private final CandidateRetriever inner;
@@ -45,10 +48,11 @@ public class DiagnosisExtractingRetriever implements CandidateRetriever {
         return interleave(perDiagnosis, topK);
     }
 
-    // строки ответа → диагнозы: без маркеров списка, пустых строк, повторов и "AUCUN"
+    // строки ответа → диагнозы: без маркеров списка, приписанных кодов, пустых строк, повторов и "AUCUN"
     static List<String> parseDiagnoses(String answer) {
         return answer.lines()
-                .map(line -> LIST_MARKER.matcher(line).replaceFirst("").strip())
+                .map(line -> LIST_MARKER.matcher(line).replaceFirst(""))
+                .map(line -> CODE_NOTE.matcher(line).replaceAll("").strip())
                 .filter(line -> !line.isEmpty())
                 .filter(line -> !line.toUpperCase(Locale.ROOT).startsWith("AUCUN"))
                 .distinct()

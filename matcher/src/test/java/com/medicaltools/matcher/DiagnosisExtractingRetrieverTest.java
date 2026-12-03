@@ -41,6 +41,10 @@ class DiagnosisExtractingRetrieverTest {
         assertEquals(List.of("Cardiopathie ischémique chronique", "Diabète sucré de type 2", "Hypertension"),
                 DiagnosisExtractingRetriever.parseDiagnoses(
                         "- Cardiopathie ischémique chronique\n\n2) Diabète sucré de type 2\n• Hypertension\n- Hypertension"));
+        assertEquals(List.of("Maladie coronarienne ischémique", "Diabète"),
+                DiagnosisExtractingRetriever.parseDiagnoses("Maladie coronarienne ischémique (ICD-10: I25.10)\nDiabète (CIM-10 E11)"));
+        assertEquals(List.of("Occlusion coronaire", "Hépatite (chronique)"),
+                DiagnosisExtractingRetriever.parseDiagnoses("Occlusion coronaire (I25.510)\nHépatite (chronique)"));
         assertEquals(List.of(), DiagnosisExtractingRetriever.parseDiagnoses("AUCUN"));
         assertEquals(List.of(), DiagnosisExtractingRetriever.parseDiagnoses("aucun diagnostic.\n"));
     }

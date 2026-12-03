@@ -48,7 +48,8 @@ public final class Prompts {
     """;
 
     // шаг перед поиском кандидатов CIM-10: модель выписывает диагнозы словами, по каждому ищем кандидатов отдельно.
-    // Эмбеддинг всего текста тянет к операции, а не к диагнозам; один %s — текст документа
+    // Эмбеддинг всего текста тянет к операции, а не к диагнозам; один %s — текст документа.
+    // Конкретных болезней в примерах нет намеренно: phi4-mini выдавала пример за диагноз пациента
     public static final String CIM10_DIAGNOSES = """
     Tu es un médecin DIM expert en codage PMSI.
 
@@ -58,9 +59,10 @@ public final class Prompts {
         </texte>
 
         Liste les diagnostics (maladies, problèmes de santé) pris en charge ou significatifs pour ce séjour.
-        Déduis la maladie à partir des actes : par exemple, une cholécystectomie traite une lithiase biliaire.
-        Écris un diagnostic par ligne, avec des termes médicaux proches des libellés de la CIM-10
-        (par exemple : Diabète sucré de type 2), le plus important en premier.
+        Déduis la maladie à partir des actes réalisés.
+        Nomme chaque diagnostic comme la maladie sous-jacente, avec le vocabulaire des libellés de la CIM-10,
+        et non comme la description d'une lésion, d'une localisation ou d'un résultat d'examen.
+        Écris un diagnostic par ligne, le plus important en premier.
         Ne cite ni code, ni acte, ni médicament. N'inclus pas un diagnostic seulement suspecté, nié ou écarté.
         Si aucun diagnostic n'est identifiable, réponds AUCUN.
         Aucune explication.
