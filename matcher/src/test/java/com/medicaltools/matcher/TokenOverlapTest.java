@@ -5,7 +5,6 @@ import com.medicaltools.common.model.NomenclatureEntry;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -33,9 +32,10 @@ class TokenOverlapTest {
 
     @Test
     void matcherPicksBestOverlap() {
-        assertEquals(Optional.of("A000001"),
-                new TokenOverlapMatcher().match(TEXT, NOMENCLATURE).map(NomenclatureEntry::code));
-        assertEquals(Optional.empty(),
+        // B000002 тоже проходит порог (1/3), но matcher отдаёт только лучшее
+        assertEquals(List.of("A000001"),
+                new TokenOverlapMatcher().match(TEXT, NOMENCLATURE).stream().map(NomenclatureEntry::code).toList());
+        assertEquals(List.of(),
                 new TokenOverlapMatcher().match("texte sans rapport", NOMENCLATURE));
     }
 }

@@ -5,7 +5,6 @@ import com.medicaltools.common.model.NomenclatureEntry;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,7 +22,7 @@ class MatchingPipelineTest {
                 new LlmMatcher(llm, Nomenclature.CCAM),
                 1);
 
-        assertEquals(Optional.of("BBBB002"), pipeline.match("texte").map(NomenclatureEntry::code));
+        assertEquals(List.of("BBBB002"), pipeline.match("texte").stream().map(NomenclatureEntry::code).toList());
         assertTrue(llm.lastPrompt.contains("BBBB002|deux"));
         assertFalse(llm.lastPrompt.contains("AAAA001"), "only topK candidates reach the LLM");
     }
@@ -32,7 +31,7 @@ class MatchingPipelineTest {
     void skipsMatcherWhenNoCandidates() {
         var llm = new FakeLlmConnector("AAAA001");
         var pipeline = new MatchingPipeline(new TokenOverlapRetriever(List.of()), new LlmMatcher(llm, Nomenclature.CCAM), 5);
-        assertEquals(Optional.empty(), pipeline.match("texte"));
+        assertEquals(List.of(), pipeline.match("texte"));
         assertNull(llm.lastPrompt);
     }
 }

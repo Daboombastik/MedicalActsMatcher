@@ -10,7 +10,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 
 public class Main {
 
@@ -34,8 +33,9 @@ public class Main {
 //        альтернатива без LLM/эмбеддингов:
 //        new MatchingPipeline(new TokenOverlapRetriever(nomenclature), new TokenOverlapMatcher(), TOP_K);
 
-        Optional<NomenclatureEntry> result = pipeline.match(text);
-        System.out.println("Entry: " + result.map(NomenclatureEntry::toString).orElse("not found"));
+        List<NomenclatureEntry> result = pipeline.match(text);
+        if (result.isEmpty()) System.out.println("Entry: not found");
+        result.forEach(e -> System.out.println("Entry: " + e));
     }
 }
 //source .env && mvn -pl matcher exec:java -Dexec.mainClass="com.medicaltools.matcher.Main"

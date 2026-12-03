@@ -40,7 +40,9 @@ public final class Handlers {
         log.info("Matching text of {} chars", text.length());
         log.debug("Text: {}", text);   // медицинский текст — только на уровне debug
 
-        MatchResponse match = pipeline.match(text)
+        // пока отдаём один код (CCAM); список кодов в ответе — этап web (PLAN_CIM10.md)
+        MatchResponse match = pipeline.match(text).stream()
+                .findFirst()
                 .map(MatchResponse::from)
                 .orElseThrow(() -> new NotFoundResponse("No matching CCAM code found"));
 

@@ -6,16 +6,24 @@ import java.util.stream.Stream;
 
 // номенклатуры, с которыми умеет работать сервис: CCAM — акты, CIM-10 — диагнозы
 public enum Nomenclature {
-    CCAM("[A-Z]{4}\\d{3}"),                       // DDAF001
-    CIM10("[A-Z]\\d{2}(?:\\.?[0-9A-Z]{1,2})?");   // I25, I25.1, I251; уточнить по файлу ATIH (расширения с "+")
+    CCAM("[A-Z]{4}\\d{3}", 1),                       // DDAF001; один акт на документ
+    CIM10("[A-Z]\\d{2}(?:\\.?[0-9A-Z]{1,2})?", 10);   // I25, I25.1, I251; уточнить по файлу ATIH (расширения с "+")
 
     private final Pattern code;
     private final Pattern inText;
+    private final int maxCodes;
 
-    Nomenclature(String regex) {
+    Nomenclature(String regex, int maxCodes) {
+        this.maxCodes = maxCodes;
         this.code = Pattern.compile(regex);
         // LLM может ответить в нижнем регистре — в тексте ищем без учёта регистра, потом нормализуем
         this.inText = Pattern.compile("\\b" + regex + "\\b", Pattern.CASE_INSENSITIVE);
+    }
+
+    // предохранитель на число кодов в ответе: сколько их на самом деле, решает LLM
+    // CIM-10: DP + DAS, CCAM: один акт
+    public int maxCodes() {
+        return maxCodes;
     }
 
     // каноническая форма кода: верхний регистр, без точки (как в файлах ATIH и PMSI)
