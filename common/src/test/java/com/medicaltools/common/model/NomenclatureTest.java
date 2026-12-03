@@ -31,6 +31,27 @@ class NomenclatureTest {
     }
 
     @Test
+    void cim10RecognizesLongAndExtendedAtihCodes() {
+        assertTrue(Nomenclature.CIM10.isCode("E1100"));
+        assertTrue(Nomenclature.CIM10.isCode("W26952"));
+        assertTrue(Nomenclature.CIM10.isCode("C169+0"));
+        assertTrue(Nomenclature.CIM10.isCode("B24+0"));
+        assertTrue(Nomenclature.CIM10.isCode("F03+12"));
+        assertTrue(Nomenclature.CIM10.isCode("C16.9+0"));
+        assertFalse(Nomenclature.CIM10.isCode("I2510000"));
+        assertFalse(Nomenclature.CIM10.isCode("I25+"));
+        assertFalse(Nomenclature.CIM10.isCode("I25A"));
+    }
+
+    @Test
+    void cim10FindsExtendedCodesInText() {
+        assertEquals(List.of("C169+0", "E1100"),
+                Nomenclature.CIM10.findCodes("C16.9+0 puis E11.00").toList());
+        // "+" без цифры после него — не часть кода
+        assertEquals(List.of("I25", "E11"), Nomenclature.CIM10.findCodes("I25+ E11").toList());
+    }
+
+    @Test
     void normalizeUppercasesAndDropsDot() {
         assertEquals("I251", Nomenclature.normalize(" i25.1 "));
         assertEquals("I251", Nomenclature.normalize("I251"));
