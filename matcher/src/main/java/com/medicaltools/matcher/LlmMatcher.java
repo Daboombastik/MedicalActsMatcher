@@ -19,11 +19,11 @@ public record LlmMatcher(LlmConnector llm, Nomenclature nomenclature) implements
         return parseAnswer(answer, candidates);
     }
 
-    static String buildPrompt(String text, List<NomenclatureEntry> candidates) {
+    String buildPrompt(String text, List<NomenclatureEntry> candidates) {
         String list = candidates.stream()
                 .map(e -> e.code() + "|" + e.name())
                 .collect(Collectors.joining("\n"));
-        return Prompts.DEFAULT.formatted(text, list);
+        return Prompts.forNomenclature(nomenclature).formatted(text, list);
     }
 
     // коды номенклатуры из ответа, которые есть среди кандидатов, в порядке ответа, без повторов, не больше maxCodes;

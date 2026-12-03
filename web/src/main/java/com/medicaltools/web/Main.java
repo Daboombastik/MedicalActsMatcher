@@ -48,7 +48,7 @@ public class Main {
         MatchingPipeline pipeline = new MatchingPipeline(
                 new EmbeddingRetriever(Providers.embedding(config), nomenclature),
                 new LlmMatcher(Providers.llm(config), Nomenclature.CCAM),
-                30);
+                Nomenclature.CCAM.topK());
 
         var handlers = new Handlers(pipeline, nomenclature.size());
 

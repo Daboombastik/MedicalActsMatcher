@@ -91,4 +91,19 @@ class LlmMatcherTest {
         assertTrue(llm.lastPrompt.contains("Angioplastie coronaire"));
         assertTrue(llm.lastPrompt.contains("DDAF006|Dilatation intraluminale d'un vaisseau coronaire"));
     }
+
+    @Test
+    void promptDependsOnNomenclature() {
+        var ccam = new FakeLlmConnector("AUCUN");
+        new LlmMatcher(ccam, Nomenclature.CCAM).match("texte", CANDIDATES);
+        assertTrue(ccam.lastPrompt.contains("CCAM"));
+        assertFalse(ccam.lastPrompt.contains("CIM-10"));
+
+        var cim10 = new FakeLlmConnector("AUCUN");
+        new LlmMatcher(cim10, Nomenclature.CIM10).match("Coronaropathie", CIM10_CANDIDATES);
+        assertTrue(cim10.lastPrompt.contains("diagnostic principal"));
+        assertTrue(cim10.lastPrompt.contains("Coronaropathie"));
+        assertTrue(cim10.lastPrompt.contains("I251|Cardiopathie artérioscléreuse"));
+        assertFalse(cim10.lastPrompt.contains("CCAM"));
+    }
 }

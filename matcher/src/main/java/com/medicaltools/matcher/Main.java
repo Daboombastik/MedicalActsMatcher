@@ -10,32 +10,33 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 
 public class Main {
 
-    private static final int TOP_K = 15;
-
     public static void main(String[] args) throws IOException {
         AppConfig config = AppConfig.fromEnv();
+        // номенклатура — первый аргумент (CCAM по умолчанию): -Dexec.args=CIM10
+        Nomenclature target = args.length > 0 ? Nomenclature.valueOf(args[0].toUpperCase(Locale.ROOT)) : Nomenclature.CCAM;
 
         Path docFile = Path.of(config.docPath());
         String text = Files.readString(docFile);
 
         List<NomenclatureEntry> nomenclature;
         try (NomenclatureDbConnector db = Providers.db(config)) {
-            nomenclature = db.findWithEmbedding(Nomenclature.CCAM);
+            nomenclature = db.findWithEmbedding(target);
         }
 
         MatchingPipeline pipeline = new MatchingPipeline(
                 new EmbeddingRetriever(Providers.embedding(config), nomenclature),
-                new LlmMatcher(Providers.llm(config), Nomenclature.CCAM),
-                TOP_K);
+                new LlmMatcher(Providers.llm(config), target),
+                target.topK());
 //        альтернатива без LLM/эмбеддингов:
-//        new MatchingPipeline(new TokenOverlapRetriever(nomenclature), new TokenOverlapMatcher(), TOP_K);
+//        new MatchingPipeline(new TokenOverlapRetriever(nomenclature), new TokenOverlapMatcher(), target.topK());
 
         List<NomenclatureEntry> result = pipeline.match(text);
         if (result.isEmpty()) System.out.println("Entry: not found");
         result.forEach(e -> System.out.println("Entry: " + e));
     }
 }
-//source .env && mvn -pl matcher exec:java -Dexec.mainClass="com.medicaltools.matcher.Main"
+//source .env && mvn -pl matcher exec:java -Dexec.mainClass="com.medicaltools.matcher.Main" [-Dexec.args=CIM10]
