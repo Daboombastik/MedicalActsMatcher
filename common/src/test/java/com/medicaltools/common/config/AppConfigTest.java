@@ -2,8 +2,11 @@ package com.medicaltools.common.config;
 
 import org.junit.jupiter.api.Test;
 
+import com.medicaltools.common.model.Nomenclature;
+
 import java.time.Duration;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -58,16 +61,34 @@ class AppConfigTest {
         AppConfig cfg = new AppConfig(Map.of(
                 "DB_FILE_PATH", "/tmp/db",
                 "DOC_FILE_PATH", "./Reports/Report_01.txt",
-                "ACTS_FILE_PATH", "./resources/acts/CCAM_V84_VF.xls"));
+                "CCAM_FILE_PATH", "./resources/acts/CCAM_V84_VF.xls",
+                "CIM10_FILE_PATH", "./resources/cim10/LIBCIM10MULTI.TXT"));
         assertEquals("./Reports/Report_01.txt", cfg.docPath());
-        assertEquals("./resources/acts/CCAM_V84_VF.xls", cfg.actsPath());
+        assertEquals(Optional.of("./resources/acts/CCAM_V84_VF.xls"), cfg.nomenclaturePath(Nomenclature.CCAM));
+        assertEquals(Optional.of("./resources/cim10/LIBCIM10MULTI.TXT"), cfg.nomenclaturePath(Nomenclature.CIM10));
     }
 
     @Test
     void filePathsHaveDefaultsWithOriginalCase() {
         AppConfig cfg = new AppConfig(Map.of("DB_FILE_PATH", "/tmp/db"));
         assertEquals("./resources/acts/document", cfg.docPath());
-        assertEquals("./resources/acts/CCAM_V84_VF.xls", cfg.actsPath());
+        assertEquals(Optional.of("./resources/acts/CCAM_V84_VF.xls"), cfg.nomenclaturePath(Nomenclature.CCAM));
+    }
+
+    @Test
+    void ccamPathFallsBackToLegacyActsVariable() {
+        AppConfig legacy = new AppConfig(Map.of("DB_FILE_PATH", "/tmp/db", "ACTS_FILE_PATH", "./old.xls"));
+        assertEquals(Optional.of("./old.xls"), legacy.nomenclaturePath(Nomenclature.CCAM));
+
+        AppConfig both = new AppConfig(Map.of("DB_FILE_PATH", "/tmp/db",
+                "ACTS_FILE_PATH", "./old.xls", "CCAM_FILE_PATH", "./new.xls"));
+        assertEquals(Optional.of("./new.xls"), both.nomenclaturePath(Nomenclature.CCAM));
+    }
+
+    @Test
+    void cim10PathIsOptional() {
+        AppConfig cfg = new AppConfig(Map.of("DB_FILE_PATH", "/tmp/db", "CIM10_FILE_PATH", " "));
+        assertEquals(Optional.empty(), cfg.nomenclaturePath(Nomenclature.CIM10));
     }
 
     @Test

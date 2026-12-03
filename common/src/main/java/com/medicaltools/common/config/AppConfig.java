@@ -1,8 +1,11 @@
 package com.medicaltools.common.config;
 
+import com.medicaltools.common.model.Nomenclature;
+
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 // настройки из словаря (обычно — переменные окружения); значения читаются через именованные методы,
 // поэтому перепутать параметры при создании нельзя
@@ -22,7 +25,6 @@ public final class AppConfig {
 
     public String dbPath()            { return require("DB_FILE_PATH"); }
     public String docPath()           { return orDefault("DOC_FILE_PATH", "./resources/acts/document");}
-    public String actsPath()          { return orDefault("ACTS_FILE_PATH", "./resources/acts/CCAM_V84_VF.xls");}
     public String dbProvider()        { return provider("DB_PROVIDER", "sqlite"); }
     public String llmProvider()       { return provider("LLM_PROVIDER", "ollama"); }
     public String embeddingProvider() { return provider("EMBEDDING_PROVIDER", "ollama"); }
@@ -35,6 +37,17 @@ public final class AppConfig {
     // сколько ждать ответа целиком: LLM на CPU думает долго, первый запрос ещё и грузит модель.
     // Должно быть меньше TIMEOUT_MS во фронте (180 с), чтобы пользователь увидел ответ сервера
     public Duration ollamaRequestTimeout() { return positiveSeconds("OLLAMA_REQUEST_TIMEOUT_SECONDS", 120); }
+
+    // файл номенклатуры для ImportMain; empty — файл не задан, номенклатура не импортируется.
+    // CCAM: CCAM_FILE_PATH, старое имя ACTS_FILE_PATH, иначе файл из репозитория.
+    // CIM-10: только CIM10_FILE_PATH — файл не в git (лицензия ANS), без него CIM-10 просто пропускаем
+    public Optional<String> nomenclaturePath(Nomenclature nomenclature) {
+        return switch (nomenclature) {
+            case CCAM -> Optional.of(orDefault("CCAM_FILE_PATH",
+                    orDefault("ACTS_FILE_PATH", "./resources/acts/CCAM_V84_VF.xls")));
+            case CIM10 -> optional("CIM10_FILE_PATH");
+        };
+    }
 
     public static String requireEnv(String name) {
         return require(System.getenv(), name);
@@ -50,6 +63,11 @@ public final class AppConfig {
             throw new IllegalStateException("Missing required environment variable: " + name);
         }
         return value;
+    }
+
+    private Optional<String> optional(String name) {
+        String value = env.get(name);
+        return value == null || value.isBlank() ? Optional.empty() : Optional.of(value);
     }
 
     private String orDefault(String name, String defaultValue) {
