@@ -5,9 +5,8 @@ import com.medicaltools.common.connectors.db.NomenclatureDbConnector;
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.providers.Providers;
-import com.medicaltools.matcher.EmbeddingRetriever;
-import com.medicaltools.matcher.LlmMatcher;
 import com.medicaltools.matcher.MatchingPipeline;
+import com.medicaltools.matcher.Pipelines;
 import com.medicaltools.web.handlers.ErrorHandlers;
 import com.medicaltools.web.handlers.Handlers;
 import io.javalin.Javalin;
@@ -45,10 +44,8 @@ public class Main {
         }
         log.info("Loaded {} nomenclature entries with embeddings", nomenclature.size());
 
-        MatchingPipeline pipeline = new MatchingPipeline(
-                new EmbeddingRetriever(Providers.embedding(config), nomenclature),
-                new LlmMatcher(Providers.llm(config), Nomenclature.CCAM),
-                Nomenclature.CCAM.topK());
+        MatchingPipeline pipeline = Pipelines.llm(
+                Nomenclature.CCAM, Providers.llm(config), Providers.embedding(config), nomenclature);
 
         var handlers = new Handlers(pipeline, nomenclature.size());
 

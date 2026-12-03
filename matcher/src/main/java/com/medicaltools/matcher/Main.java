@@ -27,10 +27,8 @@ public class Main {
             nomenclature = db.findWithEmbedding(target);
         }
 
-        MatchingPipeline pipeline = new MatchingPipeline(
-                new EmbeddingRetriever(Providers.embedding(config), nomenclature),
-                new LlmMatcher(Providers.llm(config), target),
-                target.topK());
+        MatchingPipeline pipeline = Pipelines.llm(
+                target, Providers.llm(config), Providers.embedding(config), nomenclature);
 //        альтернатива без LLM/эмбеддингов:
 //        new MatchingPipeline(new TokenOverlapRetriever(nomenclature), new TokenOverlapMatcher(), target.topK());
 

@@ -47,6 +47,25 @@ public final class Prompts {
         Aucune explication. Uniquement les codes.
     """;
 
+    // шаг перед поиском кандидатов CIM-10: модель выписывает диагнозы словами, по каждому ищем кандидатов отдельно.
+    // Эмбеддинг всего текста тянет к операции, а не к диагнозам; один %s — текст документа
+    public static final String CIM10_DIAGNOSES = """
+    Tu es un médecin DIM expert en codage PMSI.
+
+        Voici la section clinique d'un compte rendu médical :
+        <texte>
+        %s
+        </texte>
+
+        Liste les diagnostics (maladies, problèmes de santé) pris en charge ou significatifs pour ce séjour.
+        Déduis la maladie à partir des actes : par exemple, une cholécystectomie traite une lithiase biliaire.
+        Écris un diagnostic par ligne, avec des termes médicaux proches des libellés de la CIM-10
+        (par exemple : Diabète sucré de type 2), le plus important en premier.
+        Ne cite ni code, ni acte, ni médicament. N'inclus pas un diagnostic seulement suspecté, nié ou écarté.
+        Si aucun diagnostic n'est identifiable, réponds AUCUN.
+        Aucune explication.
+    """;
+
     private Prompts() {}
 
     public static String forNomenclature(Nomenclature nomenclature) {
