@@ -1,5 +1,6 @@
 package com.medicaltools.matcher;
 
+import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import org.junit.jupiter.api.Test;
 
@@ -13,10 +14,10 @@ class TokenOverlapTest {
     private static final String TEXT = "Angioplastie de la coronaire droite avec pose d'un stent actif";
 
     private static final List<NomenclatureEntry> NOMENCLATURE = List.of(
-            new NomenclatureEntry("A000001", "Angioplastie coronaire avec stent", null),      // 3/3
-            new NomenclatureEntry("B000002", "Angioplastie artère rénale", null),             // 1/3
-            new NomenclatureEntry("C000003", "Radiographie du thorax", null),                 // 0/2
-            new NomenclatureEntry("D000004", "Angioplastie", null));                          // < 2 токенов
+            new NomenclatureEntry(Nomenclature.CCAM, "A000001", "Angioplastie coronaire avec stent", null),      // 3/3
+            new NomenclatureEntry(Nomenclature.CCAM, "B000002", "Angioplastie artère rénale", null),             // 1/3
+            new NomenclatureEntry(Nomenclature.CCAM, "C000003", "Radiographie du thorax", null),                 // 0/2
+            new NomenclatureEntry(Nomenclature.CCAM, "D000004", "Angioplastie", null));                          // < 2 токенов
 
     @Test
     void retrieverSortsByOverlapAndAppliesThresholds() {

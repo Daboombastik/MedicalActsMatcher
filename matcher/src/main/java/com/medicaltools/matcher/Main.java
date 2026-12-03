@@ -24,7 +24,7 @@ public class Main {
 
         List<NomenclatureEntry> nomenclature;
         try (NomenclatureDbConnector db = Providers.db(config)) {
-            nomenclature = db.findWithEmbedding();
+            nomenclature = db.findWithEmbedding(Nomenclature.CCAM);
         }
 
         MatchingPipeline pipeline = new MatchingPipeline(

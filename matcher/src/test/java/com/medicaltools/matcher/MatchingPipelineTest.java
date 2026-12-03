@@ -14,8 +14,8 @@ class MatchingPipelineTest {
     @Test
     void passesRetrievedCandidatesToMatcher() {
         List<NomenclatureEntry> nomenclature = List.of(
-                new NomenclatureEntry("AAAA001", "un", new float[]{1, 0}),
-                new NomenclatureEntry("BBBB002", "deux", new float[]{0, 1}));
+                new NomenclatureEntry(Nomenclature.CCAM, "AAAA001", "un", new float[]{1, 0}),
+                new NomenclatureEntry(Nomenclature.CCAM, "BBBB002", "deux", new float[]{0, 1}));
         var llm = new FakeLlmConnector("BBBB002");
 
         var pipeline = new MatchingPipeline(

@@ -42,7 +42,7 @@ public class CcamParser implements Parser<NomenclatureEntry> {
                     cellName != null
                         ? new DataFormatter().formatCellValue(cellName)
                         : "Unknown";
-                NomenclatureEntry entry = new NomenclatureEntry(code, name, null);
+                NomenclatureEntry entry = new NomenclatureEntry(Nomenclature.CCAM, code, name, null);
                 entries.add(entry);
             }
         } catch (IOException e) {

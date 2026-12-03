@@ -1,3 +1,3 @@
 package com.medicaltools.common.model;
 
-public record NomenclatureEntry(String code, String name, float[] embedding) {}
+public record NomenclatureEntry(Nomenclature nomenclature, String code, String name, float[] embedding) {}

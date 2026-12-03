@@ -33,7 +33,7 @@ public class EmbedMain {
                     System.err.println("Skipping: " + entry.code() + " | " + entry.name() + " (" + e.getMessage() + ")");
                     continue;
                 }
-                db.saveEmbedding(entry.code(), vector);
+                db.saveEmbedding(entry, vector);
 
                 if (++count % 100 == 0) {
                     System.out.println("Progress: " + count + "/" + pending.size());

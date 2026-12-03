@@ -12,8 +12,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class LlmMatcherTest {
 
     private static final List<NomenclatureEntry> CANDIDATES = List.of(
-            new NomenclatureEntry("DDAF006", "Dilatation intraluminale d'un vaisseau coronaire", null),
-            new NomenclatureEntry("DDPF002", "Désobstruction d'une occlusion coronaire", null));
+            new NomenclatureEntry(Nomenclature.CCAM, "DDAF006", "Dilatation intraluminale d'un vaisseau coronaire", null),
+            new NomenclatureEntry(Nomenclature.CCAM, "DDPF002", "Désobstruction d'une occlusion coronaire", null));
 
     private static Optional<String> matchCode(String answer) {
         return new LlmMatcher(new FakeLlmConnector(answer), Nomenclature.CCAM)
