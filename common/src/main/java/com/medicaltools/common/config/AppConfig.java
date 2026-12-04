@@ -29,8 +29,11 @@ public final class AppConfig {
     public String llmProvider()       { return provider("LLM_PROVIDER", "ollama"); }
     public String embeddingProvider() { return provider("EMBEDDING_PROVIDER", "ollama"); }
     public String ollamaBaseUrl()     { return orDefault("OLLAMA_BASE_URL", "http://localhost:11434"); }
-    public String chatModel()         { return orDefault("CHAT_MODEL", "phi4-mini"); }
-    public String embedModel()        { return orDefault("EMBED_MODEL", "nomic-embed-text"); }
+    // phi4-mini плохо выполняла инструкции (описывала поражение вместо болезни, выдумывала диагнозы)
+    public String chatModel()         { return orDefault("CHAT_MODEL", "qwen3:4b-instruct-2507-q4_K_M"); }
+    // многоязычная: nomic-embed-text искала во французском по совпадению слов, а не по смыслу.
+    // Сменили модель — пересчитать все эмбеддинги (EmbedMain): запрос и база должны быть одной модели
+    public String embedModel()        { return orDefault("EMBED_MODEL", "bge-m3"); }
     public String serverPort()        { return orDefault("SERVER_PORT", "7070"); }
     // сколько ждать установки соединения: Ollama не запущена / недоступна по сети
     public Duration ollamaConnectTimeout() { return positiveSeconds("OLLAMA_CONNECT_TIMEOUT_SECONDS", 3); }

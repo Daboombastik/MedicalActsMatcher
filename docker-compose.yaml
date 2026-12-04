@@ -18,7 +18,7 @@ services:
       ollama:
         condition: service_healthy
     entrypoint: [ "/bin/sh", "-c" ]
-    command: [ "ollama pull ${EMBED_MODEL:-nomic-embed-text} && ollama pull ${CHAT_MODEL:-phi4-mini}" ]
+    command: [ "ollama pull ${EMBED_MODEL:-bge-m3} && ollama pull ${CHAT_MODEL:-qwen3:4b-instruct-2507-q4_K_M}" ]
 
   app:
     build: .
@@ -26,8 +26,8 @@ services:
       - "7070:7070"
     environment:
       - OLLAMA_BASE_URL=http://ollama:11434
-      - CHAT_MODEL=${CHAT_MODEL:-phi4-mini}
-      - EMBED_MODEL=${EMBED_MODEL:-nomic-embed-text}
+      - CHAT_MODEL=${CHAT_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
+      - EMBED_MODEL=${EMBED_MODEL:-bge-m3}
     depends_on:
       ollama-pull:
         condition: service_completed_successfully

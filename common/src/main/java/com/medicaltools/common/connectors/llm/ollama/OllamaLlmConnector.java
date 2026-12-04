@@ -15,6 +15,10 @@ public final class OllamaLlmConnector implements LlmConnector {
 
     record ChatRequest(String model, boolean stream, Map<String, Object> options, List<Message> messages) {}
 
+    // предел длины ответа в токенах: наши ответы — несколько строк, а зациклившаяся модель
+    // (бесконечный список кодов) иначе генерирует до таймаута запроса
+    static final int MAX_ANSWER_TOKENS = 512;
+
     private final OllamaClient client;
     private final String model;
 
@@ -28,7 +32,7 @@ public final class OllamaLlmConnector implements LlmConnector {
         ChatRequest request = new ChatRequest(
                 model,
                 false,
-                Map.of("temperature", 0),
+                Map.of("temperature", 0, "num_predict", MAX_ANSWER_TOKENS),
                 List.of(new Message("user", prompt)));
         return extractContent(client.post("/api/chat", request));
     }

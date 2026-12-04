@@ -49,9 +49,10 @@ public final class Prompts {
 
     // шаг перед поиском кандидатов CIM-10: модель выписывает диагнозы словами, по каждому ищем кандидатов отдельно.
     // Эмбеддинг всего текста тянет к операции, а не к диагнозам; один %s — текст документа.
-    // Конкретных болезней в примерах нет намеренно: phi4-mini выдавала пример за диагноз пациента
+    // Конкретных болезней в примерах нет намеренно: phi4-mini выдавала пример за диагноз пациента.
+    // Слов "CIM-10"/"codage" тоже нет: qwen3-instruct на них начинала бесконечно перечислять коды
     public static final String CIM10_DIAGNOSES = """
-    Tu es un médecin DIM expert en codage PMSI.
+    Tu es un médecin expert.
 
         Voici la section clinique d'un compte rendu médical :
         <texte>
@@ -60,7 +61,7 @@ public final class Prompts {
 
         Liste les diagnostics (maladies, problèmes de santé) pris en charge ou significatifs pour ce séjour.
         Déduis la maladie à partir des actes réalisés.
-        Nomme chaque diagnostic comme la maladie sous-jacente, avec le vocabulaire des libellés de la CIM-10,
+        Nomme chaque diagnostic en toutes lettres comme la maladie sous-jacente, avec un terme médical français standard,
         et non comme la description d'une lésion, d'une localisation ou d'un résultat d'examen.
         Écris un diagnostic par ligne, le plus important en premier.
         Ne cite ni code, ni acte, ni médicament. N'inclus pas un diagnostic seulement suspecté, nié ou écarté.
