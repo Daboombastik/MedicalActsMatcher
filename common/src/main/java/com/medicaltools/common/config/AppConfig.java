@@ -52,6 +52,10 @@ public final class AppConfig {
         };
     }
 
+    // ClaML CIM-10 FR (тот же архив ANS): inclusion → синонимы для поиска. Необязателен: без него CIM-10
+    // импортируется только с libellés
+    public Optional<String> cim10ClamlPath() { return optional("CIM10_CLAML_PATH"); }
+
     public static String requireEnv(String name) {
         return require(System.getenv(), name);
     }

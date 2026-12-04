@@ -67,4 +67,22 @@ class SqliteNomenclatureDbConnectorTest {
                     db.findWithoutEmbedding().stream().map(NomenclatureEntry::nomenclature).toList());
         }
     }
+
+    @Test
+    void storesSynonyms() {
+        String dbPath = dir.resolve("test.db").toString();
+        try (SqliteNomenclatureDbConnector db = new SqliteNomenclatureDbConnector(dbPath)) {
+            db.initSchema();
+            db.saveAll(List.of(
+                    new NomenclatureEntry(CIM10, "I10", "Hypertension essentielle",
+                            List.of("Hypertension (artérielle)", "Tension artérielle élevée"), null),
+                    new NomenclatureEntry(CIM10, "K769", "Maladie du foie", null)));
+        }
+        try (SqliteNomenclatureDbConnector db = new SqliteNomenclatureDbConnector(dbPath)) {
+            var byCode = db.findAll().stream()
+                    .collect(java.util.stream.Collectors.toMap(NomenclatureEntry::code, e -> e));
+            assertEquals(List.of("Hypertension (artérielle)", "Tension artérielle élevée"), byCode.get("I10").synonyms());
+            assertEquals(List.of(), byCode.get("K769").synonyms());
+        }
+    }
 }

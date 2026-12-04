@@ -14,11 +14,24 @@ import java.util.Optional;
 // импортирует в DB все номенклатуры, для которых есть файл; эмбеддинги потом считает EmbedMain
 public class ImportMain {
 
-    static Parser<NomenclatureEntry> parserFor(Nomenclature nomenclature) {
+    static Parser<NomenclatureEntry> parserFor(Nomenclature nomenclature, AppConfig config) {
         return switch (nomenclature) {
             case CCAM -> new CcamParser();
-            case CIM10 -> new Cim10Parser();
+            case CIM10 -> new Cim10Parser(loadClaml(config));
         };
+    }
+
+    // синонимы CIM-10 из ClaML; нет файла — импортируем без них, но громко
+    private static ClamlInclusions loadClaml(AppConfig config) {
+        Optional<String> path = config.cim10ClamlPath();
+        if (path.isEmpty() || !Files.isRegularFile(Path.of(path.get()))) {
+            System.out.println("CIM10: WARNING ClaML not found (" + path.orElse("CIM10_CLAML_PATH not set")
+                    + "), importing without synonyms");
+            return null;
+        }
+        ClamlInclusions inclusions = ClamlInclusions.load(Path.of(path.get()));
+        System.out.println("CIM10: " + inclusions.size() + " ClaML classes from " + path.get());
+        return inclusions;
     }
 
     public static void main(String[] args) {
@@ -37,9 +50,11 @@ public class ImportMain {
                     System.out.println(nomenclature + ": WARNING file not found, skipped: " + path.get());
                     continue;
                 }
-                List<NomenclatureEntry> entries = parserFor(nomenclature).parse(path.get());
+                List<NomenclatureEntry> entries = parserFor(nomenclature, config).parse(path.get());
                 db.saveAll(entries);
-                System.out.println(nomenclature + ": " + entries.size() + " entries from " + path.get());
+                long withSynonyms = entries.stream().filter(e -> !e.synonyms().isEmpty()).count();
+                System.out.println(nomenclature + ": " + entries.size() + " entries (" + withSynonyms
+                        + " with synonyms) from " + path.get());
             }
             System.out.println("Saved to: " + config.dbPath());
         }

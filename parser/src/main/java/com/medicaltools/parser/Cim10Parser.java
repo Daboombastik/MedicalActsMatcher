@@ -19,6 +19,17 @@ public class Cim10Parser implements Parser<NomenclatureEntry> {
     // тип MCO 3 — родительская рубрика (I25, E11), кодировать ею нельзя: в кандидаты не берём
     static final String PARENT_CATEGORY_TYPE = "3";
 
+    private final ClamlInclusions inclusions;   // null — без синонимов
+
+    public Cim10Parser() {
+        this(null);
+    }
+
+    // inclusions из ClaML становятся синонимами записей (в эмбеддинг не входят, см. NomenclatureEntry)
+    public Cim10Parser(ClamlInclusions inclusions) {
+        this.inclusions = inclusions;
+    }
+
     @Override
     public List<NomenclatureEntry> parse(String path) {
         List<String> lines;
@@ -41,8 +52,17 @@ public class Cim10Parser implements Parser<NomenclatureEntry> {
             String name = fields[5].strip();
             if (name.isEmpty()) name = fields[4].strip();
 
-            entries.add(new NomenclatureEntry(Nomenclature.CIM10, Nomenclature.normalize(raw), name, null));
+            String code = Nomenclature.normalize(raw);
+            entries.add(new NomenclatureEntry(Nomenclature.CIM10, code, name, synonymsFor(code, name), null));
         }
         return entries;
+    }
+
+    // повтор самого libellé синонимом не считаем
+    private List<String> synonymsFor(String code, String name) {
+        if (inclusions == null) return List.of();
+        return inclusions.forCode(code).stream()
+                .filter(term -> !term.equalsIgnoreCase(name))
+                .toList();
     }
 }

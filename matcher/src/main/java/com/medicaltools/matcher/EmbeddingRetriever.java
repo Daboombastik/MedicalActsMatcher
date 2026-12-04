@@ -31,7 +31,8 @@ public class EmbeddingRetriever implements CandidateRetriever {
                 .limit(topK)
                 .peek(e -> System.out.printf("  %.3f | %s | %s%n",
                         e.getValue(), e.getKey().code(), e.getKey().name()))
-                .map(e -> new NomenclatureEntry(e.getKey().nomenclature(), e.getKey().code(), e.getKey().name(), null))
+                .map(e -> new NomenclatureEntry(e.getKey().nomenclature(), e.getKey().code(), e.getKey().name(),
+                        e.getKey().synonyms(), null))
                 .toList();
     }
 }

@@ -96,4 +96,11 @@ class AppConfigTest {
         var e = assertThrows(IllegalStateException.class, () -> new AppConfig(Map.of()));
         assertTrue(e.getMessage().contains("DB_FILE_PATH"));
     }
+
+    @Test
+    void clamlPathIsOptional() {
+        assertEquals(Optional.empty(), new AppConfig(Map.of("DB_FILE_PATH", "/tmp/db")).cim10ClamlPath());
+        assertEquals(Optional.of("./c.xml"),
+                new AppConfig(Map.of("DB_FILE_PATH", "/tmp/db", "CIM10_CLAML_PATH", "./c.xml")).cim10ClamlPath());
+    }
 }
