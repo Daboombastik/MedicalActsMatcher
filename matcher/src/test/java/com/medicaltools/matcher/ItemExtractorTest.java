@@ -21,6 +21,8 @@ class ItemExtractorTest {
                 ItemExtractor.parseItems("Occlusion coronaire (I25.510)\nHépatite (chronique)"));
         assertEquals(List.of(), ItemExtractor.parseItems("AUCUN"));
         assertEquals(List.of(), ItemExtractor.parseItems("aucun diagnostic.\n"));
+        assertEquals(List.of("Maladie coronarienne"), ItemExtractor.parseItems("Maladie coronarienne\n</texte>"),
+                "echoed prompt tags are dropped");
     }
 
     @Test

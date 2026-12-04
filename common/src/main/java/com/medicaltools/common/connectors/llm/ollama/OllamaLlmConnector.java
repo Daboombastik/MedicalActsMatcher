@@ -22,6 +22,10 @@ public final class OllamaLlmConnector implements LlmConnector {
     private final OllamaClient client;
     private final String model;
 
+    // окно контекста: по умолчанию у Ollama 4096 — запрос выбора кода (весь документ + 80 кандидатов с синонимами)
+    // на длинном документе не влезал (HTTP 400, 5336 токенов)
+    static final int CONTEXT_TOKENS = 8192;
+
     public OllamaLlmConnector(OllamaClient client, String model) {
         this.client = client;
         this.model = model;
@@ -32,7 +36,7 @@ public final class OllamaLlmConnector implements LlmConnector {
         ChatRequest request = new ChatRequest(
                 model,
                 false,
-                Map.of("temperature", 0, "num_predict", MAX_ANSWER_TOKENS),
+                Map.of("temperature", 0, "num_predict", MAX_ANSWER_TOKENS, "num_ctx", CONTEXT_TOKENS),
                 List.of(new Message("user", prompt)));
         return extractContent(client.post("/api/chat", request));
     }

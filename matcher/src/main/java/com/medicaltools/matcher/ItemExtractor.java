@@ -18,6 +18,9 @@ public class ItemExtractor {
     private static final Pattern CODE_NOTE = Pattern.compile(
             "\\s*\\([^)]*(?:(?i:ICD|CIM|CCAM)|\\b[A-Z]\\d{2}|\\b[A-Z]{4}\\d{3})[^)]*\\)");
 
+    // gemma3 иногда повторяет закрывающий тег из промпта: "</texte>"
+    private static final Pattern MARKUP = Pattern.compile("</?\\w+>");
+
     private final LlmConnector llm;
     private final String prompt;
 
@@ -39,6 +42,7 @@ public class ItemExtractor {
                 .map(line -> LIST_MARKER.matcher(line).replaceFirst(""))
                 .map(line -> CODE_NOTE.matcher(line).replaceAll("").strip())
                 .filter(line -> !line.isEmpty())
+                .filter(line -> !MARKUP.matcher(line).matches())
                 .filter(line -> !line.toUpperCase(Locale.ROOT).startsWith("AUCUN"))
                 .distinct()
                 .limit(MAX_ITEMS)
