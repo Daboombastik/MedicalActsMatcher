@@ -112,7 +112,8 @@ button:disabled { opacity: 0.5; cursor: progress; }
 /* группа = проблема из текста + подходящие ей коды; все коды равнозначны — выбирает врач */
 .problem { margin-bottom: 6px; font-weight: 600; }
 .group-codes { margin: 0; padding: 0; list-style: none; }
-.group-codes li { display: flex; align-items: baseline; gap: 12px; }
+.group-codes label { display: flex; align-items: baseline; gap: 12px; margin: 0; font-weight: normal; cursor: pointer; }
+.group-codes input[type=checkbox] { flex: 0 0 auto; transform: translateY(2px); }
 .group-codes li + li { margin-top: 4px; }
 
 .result .code {
@@ -123,6 +124,19 @@ button:disabled { opacity: 0.5; cursor: progress; }
     font-weight: 700;
     letter-spacing: 0.05em;
 }
+
+.hint { margin: 0 0 16px; color: var(--muted); }
+
+.selection {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+.selection output { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 700; }
 
 /* атрибут hidden должен побеждать display из классов выше */
 [hidden] { display: none !important; }

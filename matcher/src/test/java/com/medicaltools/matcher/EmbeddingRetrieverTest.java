@@ -45,4 +45,19 @@ class EmbeddingRetrieverTest {
 
         assertEquals(List.of("A01", "B01", "C01"), codes, "max over synonym vectors; already listed codes skipped");
     }
+
+    @Test
+    void bestOfRanksByBestOfNameAndSynonyms() {
+        // запрос (1, 0): у C название далеко, но синоним совпадает точно — C первым; B без синонимов — по названию
+        List<NomenclatureEntry> nomenclature = List.of(
+                new NomenclatureEntry(Nomenclature.CIM10, "A01", "a", new float[]{1, 1}),
+                new NomenclatureEntry(Nomenclature.CIM10, "B01", "b", new float[]{1, 0.2f}),
+                new NomenclatureEntry(Nomenclature.CIM10, "C01", "c", new float[]{0, 1}));
+        var synonyms = java.util.Map.of("C01", List.of(new float[]{0, 1}, new float[]{1, 0}));
+
+        var codes = EmbeddingRetriever.bestOf(new FakeEmbeddingConnector(1, 0), nomenclature, synonyms)
+                .retrieve("texte", 2).stream().map(NomenclatureEntry::code).toList();
+
+        assertEquals(List.of("C01", "B01"), codes, "exactly topK, one ranking");
+    }
 }

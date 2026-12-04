@@ -9,10 +9,11 @@ import com.medicaltools.common.prompt.Prompts;
 import java.util.List;
 import java.util.Map;
 
-// сборка LLM-пайплайна под номенклатуру: matcher Main и web собирают его одинаково.
-// Обе начинают с того, что LLM выписывает, что искать (акты / диагнозы):
-//   CCAM (один код)       — кандидаты всех фраз в общий список → один запрос за кодом;
-//   CIM-10 (DP + 0..N DAS) — по каждой фразе свои кандидаты и свой запрос за кодом (PerItemPipeline)
+// сборка пайплайна под номенклатуру: matcher Main, web и EvalMain собирают его одинаково.
+// Все начинают с того, что LLM выписывает, что искать (акты / проблемы):
+//   CCAM (один код) — кандидаты всех фраз в общий список → один запрос за кодом;
+//   CIM-10          — по каждой проблеме свои кандидаты; выбирает врач (SuggestingPipeline)
+//                     или LLM (PerItemPipeline), см. CodeChoice
 public final class Pipelines {
 
     private Pipelines() {}
@@ -31,24 +32,40 @@ public final class Pipelines {
     // I10 по "Hypertension artérielle": по названию 63-й, по синониму 1-й
     public static final int SYNONYM_TOP_K = 20;
 
-    // entries — записи этой номенклатуры с эмбеддингами (NomenclatureDbConnector.findWithEmbedding),
-    // synonymVectors — векторы их синонимов (findSynonymEmbeddings; пусто — поиск только по названию)
-    public static MatchingPipeline llm(Nomenclature nomenclature, LlmConnector llm, EmbeddingConnector embedding,
-                                       List<NomenclatureEntry> entries, Map<String, List<float[]>> synonymVectors) {
-        return llm(nomenclature, llm, new EmbeddingRetriever(embedding, entries, synonymVectors, SYNONYM_TOP_K));
+    // CIM-10 при выборе врачом: сколько кандидатов показать на каждую проблему
+    public static final int SUGGESTIONS_PER_PROBLEM = 8;
+
+    // поиск по эмбеддингам под номенклатуру и режим выбора: врачу — короткий общий рейтинг (название и синонимы вместе),
+    // LLM — длинный список (по названию + добавки по синонимам).
+    // entries — записи с эмбеддингами (findWithEmbedding), synonymVectors — векторы синонимов (findSynonymEmbeddings)
+    public static CandidateRetriever retriever(Nomenclature nomenclature, CodeChoice choice, EmbeddingConnector embedding,
+                                               List<NomenclatureEntry> entries,
+                                               Map<String, List<float[]>> synonymVectors) {
+        return nomenclature == Nomenclature.CIM10 && choice == CodeChoice.DOCTOR
+                ? EmbeddingRetriever.bestOf(embedding, entries, synonymVectors)
+                : new EmbeddingRetriever(embedding, entries, synonymVectors, SYNONYM_TOP_K);
     }
 
-    // то же с готовым поиском по эмбеддингам (EvalMain оборачивает его, чтобы видеть кандидатов)
-    public static MatchingPipeline llm(Nomenclature nomenclature, LlmConnector llm, CandidateRetriever byEmbedding) {
+    public static MatchingPipeline llm(Nomenclature nomenclature, CodeChoice choice, LlmConnector llm,
+                                       EmbeddingConnector embedding, List<NomenclatureEntry> entries,
+                                       Map<String, List<float[]>> synonymVectors) {
+        return llm(nomenclature, choice, llm, retriever(nomenclature, choice, embedding, entries, synonymVectors));
+    }
+
+    // то же с готовым поиском (EvalMain оборачивает его, чтобы видеть кандидатов)
+    public static MatchingPipeline llm(Nomenclature nomenclature, CodeChoice choice, LlmConnector llm,
+                                       CandidateRetriever byEmbedding) {
         ItemExtractor extractor = new ItemExtractor(llm, Prompts.extractionFor(nomenclature));
         LlmMatcher matcher = new LlmMatcher(llm, nomenclature);
         return switch (nomenclature) {
             case CCAM -> new SinglePassPipeline(
                     new ExtractingRetriever(extractor, byEmbedding, topKPerItem(nomenclature)),
                     matcher, nomenclature.topK());
-            case CIM10 -> new PerItemPipeline(
-                    extractor, byEmbedding, llm, Prompts.CIM10_ITEM, nomenclature, topKPerItem(nomenclature),
-                    new SinglePassPipeline(byEmbedding, matcher, nomenclature.topK()));
+            case CIM10 -> choice == CodeChoice.DOCTOR
+                    ? new SuggestingPipeline(extractor, byEmbedding, SUGGESTIONS_PER_PROBLEM)
+                    : new PerItemPipeline(
+                            extractor, byEmbedding, llm, Prompts.CIM10_ITEM, nomenclature, topKPerItem(nomenclature),
+                            new SinglePassPipeline(byEmbedding, matcher, nomenclature.topK()));
         };
     }
 }

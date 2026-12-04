@@ -12,8 +12,10 @@ import java.util.Objects;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Stream;
 
-// кандидаты по сходству эмбеддингов: topK лучших по названию, плюс до synonymTopK лучших по синонимам
-// (максимум по векторам синонимов кода), которых среди них ещё нет.
+// кандидаты по сходству эмбеддингов. Два режима:
+//   по умолчанию — topK лучших по названию, плюс до synonymTopK лучших по синонимам (максимум по векторам синонимов
+//                  кода), которых среди них ещё нет: длинный список для LLM;
+//   bestOf       — один общий рейтинг по лучшему из сходства с названием и с синонимами: короткий список для врача.
 // Синонимы отдельно, а не в одном векторе с названием: склеенный текст размывал вектор (I25.1 c 12-го места на 1126-е),
 // а отдельный вектор синонима "Hypertension (artérielle)" ставит I10 первым по "Hypertension artérielle" (по названию — 63-й)
 public class EmbeddingRetriever implements CandidateRetriever {
@@ -22,6 +24,7 @@ public class EmbeddingRetriever implements CandidateRetriever {
     private final List<NomenclatureEntry> nomenclature;
     private final Map<String, List<float[]>> synonymVectors;
     private final int synonymTopK;
+    private final boolean bestOf;
 
     // nomenclature — записи с уже посчитанными эмбеддингами (NomenclatureDbConnector.findWithEmbedding)
     public EmbeddingRetriever(EmbeddingConnector embedding, List<NomenclatureEntry> nomenclature) {
@@ -31,6 +34,18 @@ public class EmbeddingRetriever implements CandidateRetriever {
     // synonymVectors — код → векторы его синонимов (NomenclatureDbConnector.findSynonymEmbeddings)
     public EmbeddingRetriever(EmbeddingConnector embedding, List<NomenclatureEntry> nomenclature,
                               Map<String, List<float[]>> synonymVectors, int synonymTopK) {
+        this(embedding, nomenclature, synonymVectors, synonymTopK, false);
+    }
+
+    // один рейтинг по max(название, синонимы): topK — ровно столько, сколько показать
+    public static EmbeddingRetriever bestOf(EmbeddingConnector embedding, List<NomenclatureEntry> nomenclature,
+                                            Map<String, List<float[]>> synonymVectors) {
+        return new EmbeddingRetriever(embedding, nomenclature, synonymVectors, 0, true);
+    }
+
+    private EmbeddingRetriever(EmbeddingConnector embedding, List<NomenclatureEntry> nomenclature,
+                               Map<String, List<float[]>> synonymVectors, int synonymTopK, boolean bestOf) {
+        this.bestOf = bestOf;
         this.embedding = embedding;
         this.nomenclature = nomenclature.stream()
                 .filter(e -> Objects.nonNull(e.embedding()))
@@ -44,6 +59,13 @@ public class EmbeddingRetriever implements CandidateRetriever {
         float[] query = embedding.embed(text);
 
         Map<String, NomenclatureEntry> result = new LinkedHashMap<>();
+        if (bestOf) {
+            ranked(e -> Math.max(Vectors.cosineSimilarity(query, e.embedding()), bestSynonymScore(query, e.code())),
+                    nomenclature)
+                    .limit(topK)
+                    .forEach(e -> add(result, e, ""));
+            return List.copyOf(result.values());
+        }
         ranked(e -> Vectors.cosineSimilarity(query, e.embedding()), nomenclature)
                 .limit(topK)
                 .forEach(e -> add(result, e, ""));

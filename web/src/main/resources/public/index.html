@@ -35,7 +35,13 @@
 
     <!-- проблемы из текста и подходящие им коды (подсказки; диагноз выбирает врач) -->
     <section id="result" class="result" hidden>
+        <p id="result-hint" class="hint">Codes proposés pour chaque problème du texte. Cochez ceux qui conviennent : le choix vous appartient.</p>
         <ol id="result-codes" class="codes"></ol>
+        <div class="selection">
+            <span>Codes sélectionnés :</span>
+            <output id="selected-codes">—</output>
+            <button type="button" id="copy" disabled>Copier</button>
+        </div>
     </section>
 </main>
 </body>

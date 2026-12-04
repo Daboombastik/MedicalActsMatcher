@@ -7,6 +7,7 @@ import com.medicaltools.common.connectors.db.NomenclatureDbConnector;
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.providers.Providers;
+import com.medicaltools.matcher.CodeChoice;
 import com.medicaltools.matcher.MatchingPipeline;
 import com.medicaltools.matcher.Pipelines;
 import com.medicaltools.web.handlers.ErrorHandlers;
@@ -47,6 +48,8 @@ public class Main {
 
         // по пайплайну на каждую номенклатуру, которая есть в базе; запрос к отсутствующей — 503.
         // Эмбеддинги держим в памяти: CIM-10 на bge-m3 — около 40 тыс. × 1024 float, порядка 170 МБ
+        CodeChoice choice = CodeChoice.parse(config.cim10CodeChoice());
+        log.info("CIM-10 codes chosen by: {}", choice);
         Map<Nomenclature, MatchingPipeline> pipelines = new EnumMap<>(Nomenclature.class);
         Map<Nomenclature, Integer> entries = new EnumMap<>(Nomenclature.class);
         try (NomenclatureDbConnector db = Providers.db(config)) {
@@ -61,7 +64,7 @@ public class Main {
                 Map<String, List<float[]>> synonymVectors = db.findSynonymEmbeddings(nomenclature);
                 log.info("{}: loaded {} entries with embeddings, {} with synonym embeddings",
                         nomenclature, loaded.size(), synonymVectors.size());
-                pipelines.put(nomenclature, Pipelines.llm(nomenclature, llm, embedding, loaded, synonymVectors));
+                pipelines.put(nomenclature, Pipelines.llm(nomenclature, choice, llm, embedding, loaded, synonymVectors));
             }
         }
         if (pipelines.isEmpty()) {

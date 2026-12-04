@@ -12,6 +12,9 @@ const errorEl = document.getElementById('error');
 const notFoundEl = document.getElementById('not-found');
 const resultEl = document.getElementById('result');
 const codesEl = document.getElementById('result-codes');
+const selectedEl = document.getElementById('selected-codes');
+const copyButton = document.getElementById('copy');
+const hintEl = document.getElementById('result-hint');
 
 const NOMENCLATURE_LABELS = {CCAM: 'CCAM', CIM10: 'CIM-10'};
 
@@ -100,7 +103,7 @@ async function errorMessage(res) {
 }
 
 // ответ {"nomenclature", "findings": [{"problem", "codes": [{"code","name"}]}], "codes"}:
-// проблема из текста и подходящие ей коды — подсказки, диагноз выбирает врач. problem == null — без заголовка (CCAM).
+// проблема из текста и кандидаты к ней — выбирает врач, отмечая галочками. problem == null — без заголовка (CCAM).
 // Данные с сервера вставляем только через textContent, не innerHTML — защита от XSS
 function showResult(data) {
     codesEl.replaceChildren(...data.findings.map(finding => {
@@ -115,20 +118,59 @@ function showResult(data) {
         list.className = 'group-codes';
         list.append(...finding.codes.map(item => {
             const li = document.createElement('li');
+            const label = document.createElement('label');
+            const box = document.createElement('input');
+            box.type = 'checkbox';
+            box.value = item.code;
+            box.addEventListener('change', () => syncCode(item.code, box.checked));
             const code = document.createElement('span');
             code.className = 'code';
             code.textContent = item.code;
             const name = document.createElement('span');
             name.className = 'name';
             name.textContent = item.name;
-            li.append(code, name);
+            label.append(box, code, name);
+            li.append(label);
             return li;
         }));
         group.append(list);
         return group;
     }));
+    hintEl.hidden = data.nomenclature !== 'CIM10';   // CCAM: один код, выбирать не из чего
+    updateSelection();
     resultEl.hidden = false;
 }
+
+// один код может стоять у двух проблем: отмечаем/снимаем его везде сразу
+function syncCode(code, checked) {
+    codesEl.querySelectorAll('input[type=checkbox]').forEach(box => {
+        if (box.value === code) box.checked = checked;
+    });
+    updateSelection();
+}
+
+// выбранные коды без повторов, в порядке списка
+function selectedCodes() {
+    const codes = [...codesEl.querySelectorAll('input[type=checkbox]:checked')].map(box => box.value);
+    return [...new Set(codes)];
+}
+
+function updateSelection() {
+    const codes = selectedCodes();
+    selectedEl.textContent = codes.length ? codes.join(', ') : '—';
+    copyButton.disabled = codes.length === 0;
+}
+
+copyButton.addEventListener('click', async () => {
+    try {
+        await navigator.clipboard.writeText(selectedCodes().join(', '));
+        copyButton.textContent = 'Copié';
+        setTimeout(() => { copyButton.textContent = 'Copier'; }, 1500);
+    } catch {
+        // буфер обмена недоступен (не https и не localhost) — строку можно выделить вручную
+        copyButton.textContent = 'Copie impossible';
+    }
+});
 
 function showError(message) {
     errorEl.textContent = message;

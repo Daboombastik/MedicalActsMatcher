@@ -7,7 +7,7 @@ import com.medicaltools.common.connectors.llm.LlmConnector;
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.providers.Providers;
-import com.medicaltools.matcher.EmbeddingRetriever;
+import com.medicaltools.matcher.CodeChoice;
 import com.medicaltools.matcher.Finding;
 import com.medicaltools.matcher.MatchingPipeline;
 import com.medicaltools.matcher.Pipelines;
@@ -48,9 +48,10 @@ public class EvalMain {
         }
         LlmConnector llm = Providers.llm(config);
         EmbeddingConnector embedding = Providers.embedding(config);
+        CodeChoice choice = CodeChoice.parse(config.cim10CodeChoice());
         var recording = new RecordingRetriever(
-                new EmbeddingRetriever(embedding, entries, synonymVectors, Pipelines.SYNONYM_TOP_K));
-        MatchingPipeline pipeline = Pipelines.llm(nomenclature, llm, recording);
+                Pipelines.retriever(nomenclature, choice, embedding, entries, synonymVectors));
+        MatchingPipeline pipeline = Pipelines.llm(nomenclature, choice, llm, recording);
 
         boolean verbose = "1".equals(System.getenv("EVAL_VERBOSE"));
         PrintStream out = System.out;
@@ -74,8 +75,8 @@ public class EvalMain {
         }
 
         out.println();
-        out.printf("%s, model %s, embeddings %s, %d documents%n%n",
-                nomenclature, config.chatModel(), config.embedModel(), results.size());
+        out.printf("%s, codes chosen by %s, model %s, embeddings %s, %d documents%n%n",
+                nomenclature, choice, config.chatModel(), config.embedModel(), results.size());
         for (int i = 0; i < results.size(); i++) printCase(out, nomenclature, results.get(i), answers.get(i));
         printSummary(out, results);
     }
