@@ -9,27 +9,36 @@ import com.medicaltools.common.prompt.Prompts;
 import java.util.List;
 
 // сборка LLM-пайплайна под номенклатуру: matcher Main и web собирают его одинаково.
-// Обе номенклатуры: LLM выписывает, что искать (акты / диагнозы) → поиск по каждой фразе → LLM выбирает коды
+// Обе начинают с того, что LLM выписывает, что искать (акты / диагнозы):
+//   CCAM (один код)       — кандидаты всех фраз в общий список → один запрос за кодом;
+//   CIM-10 (DP + 0..N DAS) — по каждой фразе свои кандидаты и свой запрос за кодом (PerItemPipeline)
 public final class Pipelines {
 
     private Pipelines() {}
 
-    // сколько кандидатов искать на каждую выписанную фразу; итог всё равно обрезается до nomenclature.topK().
-    // CIM-10: I251 для "Maladie coronarienne ischémique" на bge-m3 был 12-м из 40 тыс., 10 не хватало
+    // сколько кандидатов искать на каждую выписанную фразу.
+    // CCAM: итог всё равно обрезается до nomenclature.topK() в общем списке.
+    // CIM-10: столько кандидатов видит LLM для одного диагноза; правильный код по эмбеддингу бывает на 20–150-м месте
     static int topKPerItem(Nomenclature nomenclature) {
         return switch (nomenclature) {
             case CCAM -> 20;
-            case CIM10 -> 30;
+            case CIM10 -> 60;
         };
     }
 
     // entries — записи этой номенклатуры с эмбеддингами (NomenclatureDbConnector.findWithEmbedding)
     public static MatchingPipeline llm(Nomenclature nomenclature, LlmConnector llm,
                                        EmbeddingConnector embedding, List<NomenclatureEntry> entries) {
-        CandidateRetriever retriever = new ExtractingRetriever(
-                llm, Prompts.extractionFor(nomenclature),
-                new EmbeddingRetriever(embedding, entries),
-                topKPerItem(nomenclature));
-        return new MatchingPipeline(retriever, new LlmMatcher(llm, nomenclature), nomenclature.topK());
+        ItemExtractor extractor = new ItemExtractor(llm, Prompts.extractionFor(nomenclature));
+        CandidateRetriever byEmbedding = new EmbeddingRetriever(embedding, entries);
+        LlmMatcher matcher = new LlmMatcher(llm, nomenclature);
+        return switch (nomenclature) {
+            case CCAM -> new SinglePassPipeline(
+                    new ExtractingRetriever(extractor, byEmbedding, topKPerItem(nomenclature)),
+                    matcher, nomenclature.topK());
+            case CIM10 -> new PerItemPipeline(
+                    extractor, byEmbedding, llm, Prompts.CIM10_ITEM, nomenclature, topKPerItem(nomenclature),
+                    new SinglePassPipeline(byEmbedding, matcher, nomenclature.topK()));
+        };
     }
 }

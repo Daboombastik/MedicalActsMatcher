@@ -47,6 +47,30 @@ public final class Prompts {
         Aucune explication. Uniquement les codes.
     """;
 
+    // выбор кода для одного выписанного диагноза (PerItemPipeline): у каждого диагноза свои кандидаты,
+    // поэтому до модели доходят и коды, которые в общем списке были бы за пределами topK.
+    // Три %s: текст документа (для уточнения), диагноз, кандидаты "code|libellé [синонимы]"
+    public static final String CIM10_ITEM = """
+    Tu es un expert en codage des diagnostics CIM-10 à usage PMSI.
+
+        Voici la section clinique d'un compte rendu médical :
+        <texte>
+        %s
+        </texte>
+
+        Diagnostic à coder : %s
+
+        Voici une liste de candidats (code|libellé, entre crochets d'autres termes désignant le même code) :
+        <candidats>
+        %s
+        </candidats>
+
+        Choisis parmi les candidats le code qui correspond le mieux à ce diagnostic,
+        le plus précis que le texte permet de justifier.
+        Si aucun candidat ne correspond à ce diagnostic, réponds AUCUN.
+        Réponds UNIQUEMENT avec un seul code, sans libellé ni explication.
+    """;
+
     // шаг перед поиском кандидатов CIM-10: модель выписывает диагнозы словами, по каждому ищем кандидатов отдельно.
     // Эмбеддинг всего текста тянет к операции, а не к диагнозам; один %s — текст документа.
     // Конкретных болезней в примерах нет намеренно: phi4-mini выдавала пример за диагноз пациента.

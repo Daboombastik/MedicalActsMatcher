@@ -8,7 +8,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class MatchingPipelineTest {
+class SinglePassPipelineTest {
 
     @Test
     void passesRetrievedCandidatesToMatcher() {
@@ -17,7 +17,7 @@ class MatchingPipelineTest {
                 new NomenclatureEntry(Nomenclature.CCAM, "BBBB002", "deux", new float[]{0, 1}));
         var llm = new FakeLlmConnector("BBBB002");
 
-        var pipeline = new MatchingPipeline(
+        var pipeline = new SinglePassPipeline(
                 new EmbeddingRetriever(new FakeEmbeddingConnector(0, 1), nomenclature),
                 new LlmMatcher(llm, Nomenclature.CCAM),
                 1);
@@ -30,7 +30,7 @@ class MatchingPipelineTest {
     @Test
     void skipsMatcherWhenNoCandidates() {
         var llm = new FakeLlmConnector("AAAA001");
-        var pipeline = new MatchingPipeline(new TokenOverlapRetriever(List.of()), new LlmMatcher(llm, Nomenclature.CCAM), 5);
+        var pipeline = new SinglePassPipeline(new TokenOverlapRetriever(List.of()), new LlmMatcher(llm, Nomenclature.CCAM), 5);
         assertEquals(List.of(), pipeline.match("texte"));
         assertNull(llm.lastPrompt);
     }

@@ -30,7 +30,7 @@ public class Main {
         MatchingPipeline pipeline = Pipelines.llm(
                 target, Providers.llm(config), Providers.embedding(config), nomenclature);
 //        альтернатива без LLM/эмбеддингов:
-//        new MatchingPipeline(new TokenOverlapRetriever(nomenclature), new TokenOverlapMatcher(), target.topK());
+//        new SinglePassPipeline(new TokenOverlapRetriever(nomenclature), new TokenOverlapMatcher(), target.topK());
 
         List<NomenclatureEntry> result = pipeline.match(text);
         if (result.isEmpty()) System.out.println("Entry: not found");

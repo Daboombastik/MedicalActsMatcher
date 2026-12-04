@@ -20,10 +20,24 @@ public record LlmMatcher(LlmConnector llm, Nomenclature nomenclature) implements
     }
 
     String buildPrompt(String text, List<NomenclatureEntry> candidates) {
-        String list = candidates.stream()
-                .map(e -> e.code() + "|" + e.name())
+        return Prompts.forNomenclature(nomenclature).formatted(text, candidateList(candidates));
+    }
+
+    // сколько синонимов показывать на кандидата: у некоторых кодов их десятки, промпт раздувается
+    static final int MAX_SYNONYMS = 3;
+
+    // "I10|Hypertension essentielle (primitive) [Hypertension (artérielle) (bénigne); …]" — по строке на кандидата.
+    // Синонимы (inclusion ClaML) помогают модели узнать код по словам врача, в эмбеддинг они не входят
+    static String candidateList(List<NomenclatureEntry> candidates) {
+        return candidates.stream()
+                .map(LlmMatcher::candidateLine)
                 .collect(Collectors.joining("\n"));
-        return Prompts.forNomenclature(nomenclature).formatted(text, list);
+    }
+
+    private static String candidateLine(NomenclatureEntry e) {
+        String line = e.code() + "|" + e.name();
+        if (e.synonyms().isEmpty()) return line;
+        return line + " [" + String.join("; ", e.synonyms().stream().limit(MAX_SYNONYMS).toList()) + "]";
     }
 
     // коды номенклатуры из ответа, которые есть среди кандидатов, в порядке ответа, без повторов, не больше maxCodes;

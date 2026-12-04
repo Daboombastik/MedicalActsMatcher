@@ -4,7 +4,6 @@ import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -20,43 +19,6 @@ class ExtractingRetrieverTest {
 
     private static List<String> codes(List<NomenclatureEntry> entries) {
         return entries.stream().map(NomenclatureEntry::code).toList();
-    }
-
-    // поиск-заглушка: на каждый запрос — свой заранее заданный список; запоминает запросы
-    private static final class ScriptedRetriever implements CandidateRetriever {
-        final Map<String, List<NomenclatureEntry>> byQuery;
-        final List<String> queries = new ArrayList<>();
-
-        ScriptedRetriever(Map<String, List<NomenclatureEntry>> byQuery) {
-            this.byQuery = byQuery;
-        }
-
-        @Override
-        public List<NomenclatureEntry> retrieve(String text, int topK) {
-            queries.add(text);
-            return byQuery.getOrDefault(text, List.of()).stream().limit(topK).toList();
-        }
-    }
-
-    @Test
-    void parsesOneDiagnosisPerLineWithoutListMarkers() {
-        assertEquals(List.of("Cardiopathie ischémique chronique", "Diabète sucré de type 2", "Hypertension"),
-                ExtractingRetriever.parseItems(
-                        "- Cardiopathie ischémique chronique\n\n2) Diabète sucré de type 2\n• Hypertension\n- Hypertension"));
-        assertEquals(List.of("Maladie coronarienne ischémique", "Diabète"),
-                ExtractingRetriever.parseItems("Maladie coronarienne ischémique (ICD-10: I25.10)\nDiabète (CIM-10 E11)"));
-        assertEquals(List.of("Angioplastie coronaire avec stent"),
-                ExtractingRetriever.parseItems("1. Angioplastie coronaire avec stent (CCAM DDAF006)"));
-        assertEquals(List.of("Occlusion coronaire", "Hépatite (chronique)"),
-                ExtractingRetriever.parseItems("Occlusion coronaire (I25.510)\nHépatite (chronique)"));
-        assertEquals(List.of(), ExtractingRetriever.parseItems("AUCUN"));
-        assertEquals(List.of(), ExtractingRetriever.parseItems("aucun diagnostic.\n"));
-    }
-
-    @Test
-    void capsNumberOfDiagnoses() {
-        String many = String.join("\n", java.util.stream.IntStream.range(0, 20).mapToObj(i -> "diag " + i).toList());
-        assertEquals(ExtractingRetriever.MAX_ITEMS, ExtractingRetriever.parseItems(many).size());
     }
 
     @Test
@@ -82,7 +44,7 @@ class ExtractingRetrieverTest {
                 "Diabète sucré de type 2", List.of(e("E119"))));
         var llm = new FakeLlmConnector("Cardiopathie ischémique chronique\nDiabète sucré de type 2");
 
-        var result = new ExtractingRetriever(llm, PROMPT, inner, 5).retrieve("compte rendu", 40);
+        var result = new ExtractingRetriever(new ItemExtractor(llm, PROMPT), inner, 5).retrieve("compte rendu", 40);
 
         assertEquals(List.of("I251", "E119", "I259"), codes(result));
         assertEquals(List.of("Cardiopathie ischémique chronique", "Diabète sucré de type 2"), inner.queries);
@@ -92,7 +54,7 @@ class ExtractingRetrieverTest {
     @Test
     void fallsBackToWholeTextWhenNothingExtracted() {
         var inner = new ScriptedRetriever(Map.of("compte rendu", List.of(e("R69"))));
-        var result = new ExtractingRetriever(new FakeLlmConnector("AUCUN"), PROMPT, inner, 5)
+        var result = new ExtractingRetriever(new ItemExtractor(new FakeLlmConnector("AUCUN"), PROMPT), inner, 5)
                 .retrieve("compte rendu", 40);
         assertEquals(List.of("R69"), codes(result));
         assertEquals(List.of("compte rendu"), inner.queries);
