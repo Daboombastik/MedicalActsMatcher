@@ -69,12 +69,41 @@ public final class Prompts {
         Aucune explication.
     """;
 
+    // то же для CCAM: модель выписывает выполненные акты короткими фразами, по каждой ищем кандидатов.
+    // bge-m3 на всём тексте ставила нужный акт далеко за topK. Без "CCAM" и без конкретных примеров —
+    // по тем же причинам, что и в CIM10_DIAGNOSES
+    public static final String CCAM_ACTS = """
+    Tu es un médecin expert.
+
+        Voici la section clinique d'un compte rendu médical :
+        <texte>
+        %s
+        </texte>
+
+        Liste les actes médicaux (interventions, gestes techniques, examens invasifs) réalisés pendant ce séjour.
+        Décris chaque acte en une phrase courte avec des termes médicaux français standard :
+        la nature du geste, l'organe ou le vaisseau traité, le matériel posé et la voie d'abord s'ils sont précisés.
+        Écris un acte par ligne, le plus important en premier.
+        Ne cite ni code, ni diagnostic, ni médicament. N'inclus pas un acte seulement envisagé ou non réalisé.
+        Si aucun acte n'est identifiable, réponds AUCUN.
+        Aucune explication.
+    """;
+
     private Prompts() {}
 
+    // промпт выбора кодов из кандидатов (LlmMatcher)
     public static String forNomenclature(Nomenclature nomenclature) {
         return switch (nomenclature) {
             case CCAM -> CCAM;
             case CIM10 -> CIM10;
+        };
+    }
+
+    // промпт извлечения фраз для поиска кандидатов (ExtractingRetriever)
+    public static String extractionFor(Nomenclature nomenclature) {
+        return switch (nomenclature) {
+            case CCAM -> CCAM_ACTS;
+            case CIM10 -> CIM10_DIAGNOSES;
         };
     }
 }
