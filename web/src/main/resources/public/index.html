@@ -10,9 +10,16 @@
 <body>
 <main>
     <h1>Medical Acts Matcher</h1>
-    <p class="hint">Collez le compte rendu — le service propose le code CCAM correspondant.</p>
+    <p class="hint">Collez le compte rendu — le service propose les codes correspondants :
+        acte (CCAM) ou diagnostics (CIM-10).</p>
 
     <form id="match-form">
+        <fieldset class="nomenclature">
+            <legend>Nomenclature</legend>
+            <label><input type="radio" name="nomenclature" value="CCAM" checked> CCAM — actes</label>
+            <label><input type="radio" name="nomenclature" value="CIM10"> CIM-10 — diagnostics</label>
+        </fieldset>
+
         <label for="text">Texte du compte rendu</label>
         <textarea id="text" name="text" required placeholder="EVOLUTION DANS LE SERVICE…"></textarea>
         <div class="actions">
@@ -24,11 +31,11 @@
 
     <!-- блоки ответа: по умолчанию скрыты, app.js показывает нужный -->
     <section id="error" class="message error" role="alert" hidden></section>
-    <section id="not-found" class="message neutral" hidden>Aucun code CCAM correspondant trouvé.</section>
+    <section id="not-found" class="message neutral" hidden></section>
 
+    <!-- список кодов: для CIM-10 первый — diagnostic principal (DP), дальше associés (DAS) -->
     <section id="result" class="result" hidden>
-        <div class="code" id="result-code"></div>
-        <div class="name" id="result-name"></div>
+        <ol id="result-codes" class="codes"></ol>
     </section>
 </main>
 </body>

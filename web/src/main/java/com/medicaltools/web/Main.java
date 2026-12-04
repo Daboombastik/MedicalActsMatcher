@@ -1,6 +1,8 @@
 package com.medicaltools.web;
 
 import com.medicaltools.common.config.AppConfig;
+import com.medicaltools.common.connectors.embedding.EmbeddingConnector;
+import com.medicaltools.common.connectors.llm.LlmConnector;
 import com.medicaltools.common.connectors.db.NomenclatureDbConnector;
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
@@ -18,7 +20,9 @@ import tools.jackson.databind.cfg.CoercionAction;
 import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.type.LogicalType;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 public class Main {
 
@@ -38,16 +42,31 @@ public class Main {
         // конфигурацию каждого коннектора логирует Providers при его создании
         AppConfig config = AppConfig.fromEnv();
 
-        List<NomenclatureEntry> nomenclature;
+        LlmConnector llm = Providers.llm(config);
+        EmbeddingConnector embedding = Providers.embedding(config);
+
+        // по пайплайну на каждую номенклатуру, которая есть в базе; запрос к отсутствующей — 503.
+        // Эмбеддинги держим в памяти: CIM-10 на bge-m3 — около 40 тыс. × 1024 float, порядка 170 МБ
+        Map<Nomenclature, MatchingPipeline> pipelines = new EnumMap<>(Nomenclature.class);
+        Map<Nomenclature, Integer> entries = new EnumMap<>(Nomenclature.class);
         try (NomenclatureDbConnector db = Providers.db(config)) {
-            nomenclature = db.findWithEmbedding(Nomenclature.CCAM);
+            for (Nomenclature nomenclature : Nomenclature.values()) {
+                List<NomenclatureEntry> loaded = db.findWithEmbedding(nomenclature);
+                entries.put(nomenclature, loaded.size());
+                if (loaded.isEmpty()) {
+                    log.warn("{}: no entries with embeddings, matching disabled (run ImportMain + EmbedMain)",
+                            nomenclature);
+                    continue;
+                }
+                log.info("{}: loaded {} entries with embeddings", nomenclature, loaded.size());
+                pipelines.put(nomenclature, Pipelines.llm(nomenclature, llm, embedding, loaded));
+            }
         }
-        log.info("Loaded {} nomenclature entries with embeddings", nomenclature.size());
+        if (pipelines.isEmpty()) {
+            throw new IllegalStateException("No nomenclature with embeddings in " + config.dbPath());
+        }
 
-        MatchingPipeline pipeline = Pipelines.llm(
-                Nomenclature.CCAM, Providers.llm(config), Providers.embedding(config), nomenclature);
-
-        var handlers = new Handlers(pipeline, nomenclature.size());
+        var handlers = new Handlers(pipelines, entries);
 
         Javalin.create(conf -> {
             conf.http.prefer405over404 = true;   // GET /api/match -> 405, а не 404

@@ -1,5 +1,7 @@
 package com.medicaltools.web.handlers;
 
+import com.medicaltools.common.model.Nomenclature;
+import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.matcher.MatchingPipeline;
 import com.medicaltools.web.dto.MatchRequest;
 import com.medicaltools.web.dto.MatchResponse;
@@ -12,6 +14,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 // HTTP-слой: разбирает и проверяет запрос, вызывает pipeline, формирует ответ.
@@ -23,40 +29,57 @@ public final class Handlers {
     // ~20 страниц текста; длиннее — почти наверняка не тот файл, а LLM на CPU будет думать минутами
     static final int MAX_TEXT_LENGTH = 50_000;
 
-    private final MatchingPipeline pipeline;
-    private final int entries;
+    // пайплайны только для номенклатур, которые есть в базе; entries — сколько записей с эмбеддингами
+    private final Map<Nomenclature, MatchingPipeline> pipelines;
+    private final Map<Nomenclature, Integer> entries;
 
-    public Handlers(MatchingPipeline pipeline, int entries) {
-        this.pipeline = pipeline;
-        this.entries = entries;
+    public Handlers(Map<Nomenclature, MatchingPipeline> pipelines, Map<Nomenclature, Integer> entries) {
+        this.pipelines = new EnumMap<>(pipelines);
+        this.entries = new EnumMap<>(entries);
     }
 
+    // {"status":"ok","entries":{"CCAM":8261,"CIM10":40419}}
     public void healthCheck(Context ctx) {
         ctx.json(Map.of("status", "ok", "entries", entries));
     }
 
+    // разобранный и проверенный запрос
+    record Request(String text, Nomenclature nomenclature) {}
+
     public void match(Context ctx) {
-        String text = readText(ctx);
-        log.info("Matching text of {} chars", text.length());
-        log.debug("Text: {}", text);   // медицинский текст — только на уровне debug
+        Request request = readRequest(ctx);
+        Nomenclature nomenclature = request.nomenclature();
+        MatchingPipeline pipeline = pipelines.get(nomenclature);
+        if (pipeline == null) {
+            // номенклатура не импортирована (нет файла / не запускали ImportMain + EmbedMain) — проблема сервера
+            throw new HttpResponseException(HttpStatus.SERVICE_UNAVAILABLE.getCode(),
+                    nomenclature + " is not loaded on this server");
+        }
+        log.info("Matching {} chars against {}", request.text().length(), nomenclature);
+        log.debug("Text: {}", request.text());   // медицинский текст — только на уровне debug
 
-        // пока отдаём один код (CCAM); список кодов в ответе — этап web (PLAN_CIM10.md)
-        MatchResponse match = pipeline.match(text).stream()
-                .findFirst()
-                .map(MatchResponse::from)
-                .orElseThrow(() -> new NotFoundResponse("No matching CCAM code found"));
-
-        log.info("Matched {} ({})", match.code(), match.name());
-        ctx.json(match);
+        List<NomenclatureEntry> found = pipeline.match(request.text());
+        if (found.isEmpty()) {
+            throw new NotFoundResponse("No matching " + nomenclature + " code found");
+        }
+        MatchResponse response = MatchResponse.from(nomenclature, found);
+        log.info("Matched {}: {}", nomenclature, response.codes());
+        ctx.json(response);
     }
 
-    private static String readText(Context ctx) {
+    // JSON: {"text": "...", "nomenclature": "CIM10"}; text/plain: тело — текст, номенклатура — ?nomenclature=CIM10.
+    // Без номенклатуры — CCAM
+    private static Request readRequest(Context ctx) {
         String contentType = ctx.contentType() == null ? "" : ctx.contentType().toLowerCase();
         String text;
+        Nomenclature nomenclature;
         if (contentType.startsWith("application/json")) {
-            text = parseJson(ctx).text();
+            MatchRequest json = parseJson(ctx);
+            text = json.text();
+            nomenclature = parseNomenclature(json.nomenclature());
         } else if (contentType.startsWith("text/plain")) {
             text = ctx.body();
+            nomenclature = parseNomenclature(ctx.queryParam("nomenclature"));
         } else {
             throw new HttpResponseException(HttpStatus.UNSUPPORTED_MEDIA_TYPE.getCode(),
                     "Content-Type must be application/json or text/plain, got: "
@@ -70,12 +93,25 @@ public final class Handlers {
             throw new HttpResponseException(HttpStatus.CONTENT_TOO_LARGE.getCode(),
                     "Text is too long: " + text.length() + " chars, max " + MAX_TEXT_LENGTH);
         }
-        return text.strip();
+        return new Request(text.strip(), nomenclature);
+    }
+
+    // регистр и дефис не важны ("cim-10" → CIM10); не указана → CCAM, как до появления CIM-10
+    static Nomenclature parseNomenclature(String raw) {
+        if (raw == null || raw.isBlank()) return Nomenclature.CCAM;
+        String name = raw.strip().toUpperCase(Locale.ROOT).replace("-", "");
+        try {
+            return Nomenclature.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestResponse("Unknown nomenclature '" + raw + "', expected one of "
+                    + Arrays.toString(Nomenclature.values()));
+        }
     }
 
     // кривой JSON — ошибка клиента (400), а не сервера (500): переводим исключение Jackson
     // в понятное сообщение с номером строки и колонки, без внутренностей Jackson
-    private static final String EXPECTED_BODY = "Request body must be a JSON object: {\"text\": \"...\"}";
+    private static final String EXPECTED_BODY =
+            "Request body must be a JSON object: {\"text\": \"...\", \"nomenclature\": \"CCAM\" | \"CIM10\"}";
 
     private static MatchRequest parseJson(Context ctx) {
         MatchRequest request;

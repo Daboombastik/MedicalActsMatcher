@@ -96,11 +96,40 @@ button:disabled { opacity: 0.5; cursor: progress; }
     background: var(--result-bg);
 }
 
+.nomenclature {
+    display: flex;
+    gap: 20px;
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+}
+.nomenclature legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
+.nomenclature label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal; cursor: pointer; }
+
+.codes { margin: 0; padding: 0; list-style: none; }
+.codes li + li { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+
 .result .code {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 2rem;
     font-weight: 700;
     letter-spacing: 0.05em;
+}
+/* второстепенные коды (DAS) — мельче, главный код остаётся заметным */
+.codes li + li .code { font-size: 1.4rem; }
+
+.role {
+    display: inline-block;
+    margin-left: 10px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    vertical-align: middle;
 }
 
 .result .name { margin-top: 4px; }

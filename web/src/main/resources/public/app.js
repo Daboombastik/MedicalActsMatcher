@@ -11,6 +11,9 @@ const statusEl = document.getElementById('status');
 const errorEl = document.getElementById('error');
 const notFoundEl = document.getElementById('not-found');
 const resultEl = document.getElementById('result');
+const codesEl = document.getElementById('result-codes');
+
+const NOMENCLATURE_LABELS = {CCAM: 'CCAM', CIM10: 'CIM-10'};
 
 let controller = null;   // AbortController текущего запроса
 let timer = null;        // setInterval секундомера
@@ -22,7 +25,8 @@ form.addEventListener('submit', async (event) => {
         showError('Le texte est vide.');
         return;
     }
-    await match(text);
+    const nomenclature = form.elements.nomenclature.value;
+    await match(text, nomenclature);
 });
 
 // Ctrl+Enter / ⌘+Enter — отправка без мыши
@@ -34,7 +38,7 @@ textArea.addEventListener('keydown', (event) => {
 
 cancelButton.addEventListener('click', () => controller?.abort('cancelled'));
 
-async function match(text) {
+async function match(text, nomenclature) {
     clearOutput();
     setLoading(true);
     controller = new AbortController();
@@ -43,7 +47,7 @@ async function match(text) {
         const res = await fetch('/api/match', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({text}),   // \n, кавычки и пр. экранирует сам
+            body: JSON.stringify({text, nomenclature}),   // \n, кавычки и пр. экранирует сам
             signal: controller.signal,
         });
 
@@ -51,7 +55,9 @@ async function match(text) {
         if (res.ok) {
             showResult(await res.json());
         } else if (res.status === 404) {
-            notFoundEl.hidden = false;      // «не найдено» — не ошибка
+            // «не найдено» — не ошибка
+            notFoundEl.textContent = `Aucun code ${NOMENCLATURE_LABELS[nomenclature]} correspondant trouvé.`;
+            notFoundEl.hidden = false;
         } else {
             showError(await errorMessage(res));
         }
@@ -93,10 +99,27 @@ async function errorMessage(res) {
     }
 }
 
-// данные с сервера вставляем только через textContent, не innerHTML — защита от XSS
+// ответ {"nomenclature", "codes": [{"code","name"}]}; для CIM-10 первый код — DP, остальные — DAS.
+// Данные с сервера вставляем только через textContent, не innerHTML — защита от XSS
 function showResult(data) {
-    document.getElementById('result-code').textContent = data.code;
-    document.getElementById('result-name').textContent = data.name;
+    codesEl.replaceChildren(...data.codes.map((item, i) => {
+        const li = document.createElement('li');
+        const code = document.createElement('div');
+        code.className = 'code';
+        code.textContent = item.code;
+        if (data.nomenclature === 'CIM10') {
+            const role = document.createElement('span');
+            role.className = 'role';
+            role.textContent = i === 0 ? 'DP' : 'DAS';
+            role.title = i === 0 ? 'Diagnostic principal' : 'Diagnostic associé significatif';
+            code.append(role);
+        }
+        const name = document.createElement('div');
+        name.className = 'name';
+        name.textContent = item.name;
+        li.append(code, name);
+        return li;
+    }));
     resultEl.hidden = false;
 }
 

@@ -42,6 +42,15 @@ public enum Nomenclature {
         return raw.strip().toUpperCase(Locale.ROOT).replace(".", "");
     }
 
+    // код для показа человеку: в базе CIM-10 хранится без точки (I251), врачи пишут с точкой (I25.1).
+    // Точка — после категории из 3 знаков, если дальше цифра; у расширений ATIH вида B24+0 точки нет
+    public String display(String code) {
+        if (this == CIM10 && code.length() > 3 && Character.isDigit(code.charAt(3))) {
+            return code.substring(0, 3) + "." + code.substring(3);
+        }
+        return code;
+    }
+
     // для парсера: является ли строка целиком кодом этой номенклатуры
     public boolean isCode(String s) {
         return code.matcher(s.strip().toUpperCase(Locale.ROOT)).matches();
