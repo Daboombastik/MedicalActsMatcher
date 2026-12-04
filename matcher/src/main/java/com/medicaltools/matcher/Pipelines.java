@@ -11,7 +11,7 @@ import java.util.List;
 public final class Pipelines {
 
     // сколько кандидатов искать на каждый выписанный диагноз CIM-10; итог всё равно обрезается до topK
-    static final int CIM10_TOP_K_PER_DIAGNOSIS = 10;
+    static final int CIM10_TOP_K_PER_DIAGNOSIS = 30;
 
     private Pipelines() {}
 
