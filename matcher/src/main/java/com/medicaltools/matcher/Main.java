@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 
 public class Main {
@@ -23,12 +24,14 @@ public class Main {
         String text = Files.readString(docFile);
 
         List<NomenclatureEntry> nomenclature;
+        Map<String, List<float[]>> synonymVectors;
         try (NomenclatureDbConnector db = Providers.db(config)) {
             nomenclature = db.findWithEmbedding(target);
+            synonymVectors = db.findSynonymEmbeddings(target);
         }
 
         MatchingPipeline pipeline = Pipelines.llm(
-                target, Providers.llm(config), Providers.embedding(config), nomenclature);
+                target, Providers.llm(config), Providers.embedding(config), nomenclature, synonymVectors);
 //        альтернатива без LLM/эмбеддингов:
 //        new SinglePassPipeline(new TokenOverlapRetriever(nomenclature), new TokenOverlapMatcher(), target.topK());
 

@@ -85,4 +85,31 @@ class SqliteNomenclatureDbConnectorTest {
             assertEquals(List.of(), byCode.get("K769").synonyms());
         }
     }
+
+    @Test
+    void storesSynonymEmbeddingsAndResetsThemOnReimport() {
+        String dbPath = dir.resolve("test.db").toString();
+        var i10 = new NomenclatureEntry(CIM10, "I10", "Hypertension essentielle",
+                List.of("Hypertension (artérielle)", "Tension artérielle élevée"), null);
+        try (SqliteNomenclatureDbConnector db = new SqliteNomenclatureDbConnector(dbPath)) {
+            db.initSchema();
+            db.saveAll(List.of(i10, new NomenclatureEntry(CIM10, "K769", "Maladie du foie", null),
+                    new NomenclatureEntry(CCAM, "AAAA001", "Acte", List.of("autre nom"), null)));
+
+            assertEquals(List.of("AAAA001", "I10"), db.findWithoutSynonymEmbeddings().stream()
+                    .map(NomenclatureEntry::code).sorted().toList(), "only entries with synonyms");
+            assertThrows(IllegalArgumentException.class,
+                    () -> db.saveSynonymEmbeddings(i10, List.of(new float[]{1f, 0f})), "one vector per synonym");
+
+            db.saveSynonymEmbeddings(i10, List.of(new float[]{1f, 0f}, new float[]{0f, 1f}));
+            var vectors = db.findSynonymEmbeddings(CIM10);
+            assertEquals(java.util.Set.of("I10"), vectors.keySet());
+            assertArrayEquals(new float[]{1f, 0f}, vectors.get("I10").get(0));
+            assertArrayEquals(new float[]{0f, 1f}, vectors.get("I10").get(1));
+            assertTrue(db.findSynonymEmbeddings(CCAM).isEmpty());
+
+            db.saveAll(List.of(i10));
+            assertTrue(db.findSynonymEmbeddings(CIM10).isEmpty(), "reimport drops stale synonym vectors");
+        }
+    }
 }

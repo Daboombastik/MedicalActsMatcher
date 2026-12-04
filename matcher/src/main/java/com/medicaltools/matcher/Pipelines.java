@@ -7,6 +7,7 @@ import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.prompt.Prompts;
 
 import java.util.List;
+import java.util.Map;
 
 // сборка LLM-пайплайна под номенклатуру: matcher Main и web собирают его одинаково.
 // Обе начинают с того, что LLM выписывает, что искать (акты / диагнозы):
@@ -26,11 +27,16 @@ public final class Pipelines {
         };
     }
 
-    // entries — записи этой номенклатуры с эмбеддингами (NomenclatureDbConnector.findWithEmbedding)
-    public static MatchingPipeline llm(Nomenclature nomenclature, LlmConnector llm,
-                                       EmbeddingConnector embedding, List<NomenclatureEntry> entries) {
+    // сколько кандидатов добавлять к topKPerItem по векторам синонимов (те, что по названию не попали).
+    // I10 по "Hypertension artérielle": по названию 63-й, по синониму 1-й
+    static final int SYNONYM_TOP_K = 20;
+
+    // entries — записи этой номенклатуры с эмбеддингами (NomenclatureDbConnector.findWithEmbedding),
+    // synonymVectors — векторы их синонимов (findSynonymEmbeddings; пусто — поиск только по названию)
+    public static MatchingPipeline llm(Nomenclature nomenclature, LlmConnector llm, EmbeddingConnector embedding,
+                                       List<NomenclatureEntry> entries, Map<String, List<float[]>> synonymVectors) {
         ItemExtractor extractor = new ItemExtractor(llm, Prompts.extractionFor(nomenclature));
-        CandidateRetriever byEmbedding = new EmbeddingRetriever(embedding, entries);
+        CandidateRetriever byEmbedding = new EmbeddingRetriever(embedding, entries, synonymVectors, SYNONYM_TOP_K);
         LlmMatcher matcher = new LlmMatcher(llm, nomenclature);
         return switch (nomenclature) {
             case CCAM -> new SinglePassPipeline(

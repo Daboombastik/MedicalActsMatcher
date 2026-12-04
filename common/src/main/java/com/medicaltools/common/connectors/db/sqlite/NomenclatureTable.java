@@ -10,7 +10,8 @@ import java.util.List;
 final class NomenclatureTable {
 
     // INSERT OR REPLACE затирает уже посчитанный эмбеддинг — после импорта нужно перезапустить EmbedMain.
-    // Схема менялась (synonyms): CREATE TABLE IF NOT EXISTS старую таблицу не обновит — DB пересоздать
+    // Схема менялась (synonyms, synonym_embeddings): CREATE TABLE IF NOT EXISTS старую таблицу не обновит —
+    // DB пересоздать или ALTER TABLE nomenclature ADD COLUMN …
     static final SqliteTable<NomenclatureEntry> TABLE = new SqliteTable<>(
             """
             CREATE TABLE IF NOT EXISTS nomenclature (
@@ -19,6 +20,7 @@ final class NomenclatureTable {
                 name TEXT NOT NULL,
                 synonyms TEXT,
                 embedding BLOB,
+                synonym_embeddings BLOB,
                 PRIMARY KEY (nomenclature, code)
             )""",
             "SELECT nomenclature, code, name, synonyms, embedding FROM nomenclature",

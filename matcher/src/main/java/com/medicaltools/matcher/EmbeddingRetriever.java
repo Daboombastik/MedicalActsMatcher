@@ -4,35 +4,81 @@ import com.medicaltools.common.connectors.embedding.EmbeddingConnector;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.vector.Vectors;
 
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.ToDoubleFunction;
+import java.util.stream.Stream;
 
+// кандидаты по сходству эмбеддингов: topK лучших по названию, плюс до synonymTopK лучших по синонимам
+// (максимум по векторам синонимов кода), которых среди них ещё нет.
+// Синонимы отдельно, а не в одном векторе с названием: склеенный текст размывал вектор (I25.1 c 12-го места на 1126-е),
+// а отдельный вектор синонима "Hypertension (artérielle)" ставит I10 первым по "Hypertension artérielle" (по названию — 63-й)
 public class EmbeddingRetriever implements CandidateRetriever {
 
     private final EmbeddingConnector embedding;
     private final List<NomenclatureEntry> nomenclature;
+    private final Map<String, List<float[]>> synonymVectors;
+    private final int synonymTopK;
 
     // nomenclature — записи с уже посчитанными эмбеддингами (NomenclatureDbConnector.findWithEmbedding)
     public EmbeddingRetriever(EmbeddingConnector embedding, List<NomenclatureEntry> nomenclature) {
+        this(embedding, nomenclature, Map.of(), 0);
+    }
+
+    // synonymVectors — код → векторы его синонимов (NomenclatureDbConnector.findSynonymEmbeddings)
+    public EmbeddingRetriever(EmbeddingConnector embedding, List<NomenclatureEntry> nomenclature,
+                              Map<String, List<float[]>> synonymVectors, int synonymTopK) {
         this.embedding = embedding;
         this.nomenclature = nomenclature.stream()
                 .filter(e -> Objects.nonNull(e.embedding()))
                 .toList();
+        this.synonymVectors = Map.copyOf(synonymVectors);
+        this.synonymTopK = synonymTopK;
     }
 
     @Override
     public List<NomenclatureEntry> retrieve(String text, int topK) {
-        float[] docVector = embedding.embed(text);
+        float[] query = embedding.embed(text);
 
-        return nomenclature.stream()
-                .map(e -> Map.entry(e, Vectors.cosineSimilarity(docVector, e.embedding())))
-                .sorted(Map.Entry.<NomenclatureEntry, Double>comparingByValue().reversed())
+        Map<String, NomenclatureEntry> result = new LinkedHashMap<>();
+        ranked(e -> Vectors.cosineSimilarity(query, e.embedding()), nomenclature)
                 .limit(topK)
-                .peek(e -> System.out.printf("  %.3f | %s | %s%n",
-                        e.getValue(), e.getKey().code(), e.getKey().name()))
-                .map(e -> new NomenclatureEntry(e.getKey().nomenclature(), e.getKey().code(), e.getKey().name(),
-                        e.getKey().synonyms(), null))
-                .toList();
+                .forEach(e -> add(result, e, ""));
+        if (synonymTopK > 0) {
+            List<NomenclatureEntry> withSynonyms = nomenclature.stream()
+                    .filter(e -> synonymVectors.containsKey(e.code()))
+                    .toList();
+            ranked(e -> bestSynonymScore(query, e.code()), withSynonyms)
+                    .filter(e -> !result.containsKey(e.getKey().code()))
+                    .limit(synonymTopK)
+                    .forEach(e -> add(result, e, "syn "));
+        }
+        return List.copyOf(result.values());
+    }
+
+    private static Stream<Map.Entry<NomenclatureEntry, Double>> ranked(
+            ToDoubleFunction<NomenclatureEntry> score, List<NomenclatureEntry> entries) {
+        return entries.stream()
+                .map(e -> Map.entry(e, score.applyAsDouble(e)))
+                .sorted(Map.Entry.<NomenclatureEntry, Double>comparingByValue(Comparator.reverseOrder()));
+    }
+
+    // в кандидатах эмбеддинг не нужен
+    private static void add(Map<String, NomenclatureEntry> result, Map.Entry<NomenclatureEntry, Double> scored,
+                            String label) {
+        NomenclatureEntry e = scored.getKey();
+        System.out.printf("  %s%.3f | %s | %s%n", label, scored.getValue(), e.code(), e.name());
+        result.put(e.code(), new NomenclatureEntry(e.nomenclature(), e.code(), e.name(), e.synonyms(), null));
+    }
+
+    private double bestSynonymScore(float[] query, String code) {
+        double best = Double.NEGATIVE_INFINITY;
+        for (float[] vector : synonymVectors.getOrDefault(code, List.of())) {
+            best = Math.max(best, Vectors.cosineSimilarity(query, vector));
+        }
+        return best;
     }
 }

@@ -58,8 +58,10 @@ public class Main {
                             nomenclature);
                     continue;
                 }
-                log.info("{}: loaded {} entries with embeddings", nomenclature, loaded.size());
-                pipelines.put(nomenclature, Pipelines.llm(nomenclature, llm, embedding, loaded));
+                Map<String, List<float[]>> synonymVectors = db.findSynonymEmbeddings(nomenclature);
+                log.info("{}: loaded {} entries with embeddings, {} with synonym embeddings",
+                        nomenclature, loaded.size(), synonymVectors.size());
+                pipelines.put(nomenclature, Pipelines.llm(nomenclature, llm, embedding, loaded, synonymVectors));
             }
         }
         if (pipelines.isEmpty()) {

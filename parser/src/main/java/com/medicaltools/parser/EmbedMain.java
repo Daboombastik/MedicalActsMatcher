@@ -7,6 +7,7 @@ import com.medicaltools.common.connectors.embedding.EmbeddingConnector;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.providers.Providers;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class EmbedMain {
@@ -40,7 +41,35 @@ public class EmbedMain {
                 }
             }
             System.out.println("Done: " + count + " embeddings saved");
+
+            embedSynonyms(db, embedding);
         }
+    }
+
+    // векторы синонимов (CIM-10 из ClaML): по вектору на синоним, поиск берёт максимум
+    private static void embedSynonyms(NomenclatureDbConnector db, EmbeddingConnector embedding) {
+        List<NomenclatureEntry> pending = db.findWithoutSynonymEmbeddings();
+        System.out.println("Entries with synonyms to embed: " + pending.size());
+
+        int count = 0;
+        int failuresInRow = 0;
+        for (NomenclatureEntry entry : pending) {
+            List<float[]> vectors = new ArrayList<>();
+            try {
+                for (String synonym : entry.synonyms()) vectors.add(embedding.embed(synonym));
+                failuresInRow = 0;
+            } catch (ConnectorException e) {
+                if (++failuresInRow >= MAX_FAILURES_IN_ROW) throw e;
+                System.err.println("Skipping synonyms: " + entry.code() + " (" + e.getMessage() + ")");
+                continue;
+            }
+            db.saveSynonymEmbeddings(entry, vectors);
+
+            if (++count % 100 == 0) {
+                System.out.println("Synonyms progress: " + count + "/" + pending.size());
+            }
+        }
+        System.out.println("Done: synonyms of " + count + " entries embedded");
     }
 }
 

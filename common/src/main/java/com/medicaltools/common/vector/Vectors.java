@@ -36,4 +36,25 @@ public final class Vectors {
         }
         return dot / (Math.sqrt(normA) * Math.sqrt(normB));
     }
+
+    // несколько векторов одной размерности подряд в одном BLOB (векторы синонимов записи)
+    public static byte[] concatToBytes(java.util.List<float[]> vectors) {
+        ByteBuffer buf = ByteBuffer.allocate(vectors.stream().mapToInt(v -> v.length).sum() * Float.BYTES)
+                .order(ByteOrder.LITTLE_ENDIAN);
+        for (float[] vector : vectors) for (float v : vector) buf.putFloat(v);
+        return buf.array();
+    }
+
+    // обратно: count векторов равной длины; null → пустой список
+    public static java.util.List<float[]> splitFromBytes(byte[] bytes, int count) {
+        if (bytes == null || count == 0) return java.util.List.of();
+        float[] all = fromBytes(bytes);
+        if (all.length % count != 0) {
+            throw new IllegalArgumentException(all.length + " floats cannot be split into " + count + " vectors");
+        }
+        int dim = all.length / count;
+        java.util.List<float[]> vectors = new java.util.ArrayList<>(count);
+        for (int i = 0; i < count; i++) vectors.add(java.util.Arrays.copyOfRange(all, i * dim, (i + 1) * dim));
+        return java.util.List.copyOf(vectors);
+    }
 }
