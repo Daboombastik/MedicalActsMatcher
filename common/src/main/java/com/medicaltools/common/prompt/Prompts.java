@@ -24,11 +24,11 @@ public final class Prompts {
         Aucune explication. Uniquement le code.
     """;
 
-    // сколько диагнозов, решает модель; порядок важен: первый код — DP, дальше DAS
+    // проход по всему тексту (если проблем не выписано): все подходящие коды; DP/DAS не выделяем — диагноз выбирает врач
     public static final String CIM10 = """
-    Tu es un expert en codage des diagnostics CIM-10 à usage PMSI.
+    Tu es un expert en codage des diagnostics CIM-10.
 
-        Voici la section clinique d'un compte rendu médical :
+        Voici un texte médical :
         <texte>
         %s
         </texte>
@@ -38,58 +38,63 @@ public final class Prompts {
         %s
         </candidats>
 
-        Réponds UNIQUEMENT avec les codes CIM-10 des diagnostics présents dans le texte, choisis parmi les candidats :
-        - en premier, le diagnostic principal (le problème de santé qui a motivé la prise en charge) ;
-        - puis les diagnostics associés significatifs (comorbidités, complications), du plus important au moins important.
-        Un code par ligne, sans libellé. N'utilise aucun code absent de la liste des candidats.
-        Ne code pas un diagnostic seulement suspecté, nié ou écarté.
+        Réponds UNIQUEMENT avec les codes CIM-10 des candidats qui correspondent aux problèmes de santé écrits dans le texte,
+        un code par ligne, sans libellé. N'utilise aucun code absent de la liste des candidats.
+        Ne code ni un problème absent du texte, ni un diagnostic seulement suspecté, nié ou écarté.
         Si aucun candidat ne correspond, réponds AUCUN.
         Aucune explication. Uniquement les codes.
     """;
 
-    // выбор кода для одного выписанного диагноза (PerItemPipeline): у каждого диагноза свои кандидаты,
+    // выбор кодов для одной выписанной проблемы (PerItemPipeline): у каждой проблемы свои кандидаты,
     // поэтому до модели доходят и коды, которые в общем списке были бы за пределами topK.
-    // Три %s: текст документа (для уточнения), диагноз, кандидаты "code|libellé [синонимы]"
+    // Несколько кодов: подсказка врачу, выбирает он. Три %s: текст документа, проблема, кандидаты "code|libellé [синонимы]"
     public static final String CIM10_ITEM = """
-    Tu es un expert en codage des diagnostics CIM-10 à usage PMSI.
+    Tu es un expert en codage des diagnostics CIM-10.
 
-        Voici la section clinique d'un compte rendu médical :
+        Voici un texte médical :
         <texte>
         %s
         </texte>
 
-        Diagnostic à coder : %s
+        Problème à coder : %s
 
         Voici une liste de candidats (code|libellé, entre crochets d'autres termes désignant le même code) :
         <candidats>
         %s
         </candidats>
 
-        Choisis parmi les candidats le code qui correspond le mieux à ce diagnostic,
-        le plus précis que le texte permet de justifier.
-        Si aucun candidat ne correspond à ce diagnostic, réponds AUCUN.
-        Réponds UNIQUEMENT avec un seul code, sans libellé ni explication.
+        Donne les codes des candidats qui conviennent à ce problème (au plus 3), du plus adapté au moins adapté.
+        Un code convient s'il désigne la même nature de problème et la même localisation que le texte.
+        N'en donne aucun qui décrive une autre lésion, une autre localisation ou une gravité supérieure à ce qui est écrit.
+        Si aucun candidat ne convient, réponds AUCUN.
+        Un code par ligne, sans libellé ni explication.
     """;
 
-    // шаг перед поиском кандидатов CIM-10: модель выписывает диагнозы словами, по каждому ищем кандидатов отдельно.
+    // шаг перед поиском кандидатов CIM-10: модель выписывает проблемы словами текста, по каждой ищем кандидатов отдельно.
     // Эмбеддинг всего текста тянет к операции, а не к диагнозам; один %s — текст документа.
-    // Конкретных болезней в примерах нет намеренно: phi4-mini выдавала пример за диагноз пациента.
-    // Слов "CIM-10"/"codage" тоже нет: qwen3-instruct на них начинала бесконечно перечислять коды
+    // Только то, что написано: правило "назови болезнь, а не поражение" превращало гематому в выдуманный перелом (S02.81),
+    // правило "назови класс длительного лечения" выдумывало лечение ("anti-inflammatoires hépatiques").
+    // Акты и лекарства не выписываем: им подбирались бессмысленные Z-коды
+    // Конкретных болезней в примерах нет: phi4-mini выдавала пример за диагноз пациента.
+    // Слов "CIM-10"/"codage" нет: qwen3-instruct на них начинала бесконечно перечислять коды
     public static final String CIM10_DIAGNOSES = """
     Tu es un médecin expert.
 
-        Voici la section clinique d'un compte rendu médical :
+        Voici un texte médical :
         <texte>
         %s
         </texte>
 
-        Liste les diagnostics (maladies, problèmes de santé) pris en charge ou significatifs pour ce séjour.
-        Déduis la maladie à partir des actes réalisés.
-        Nomme chaque diagnostic en toutes lettres comme la maladie sous-jacente, avec un terme médical français standard,
-        et non comme la description d'une lésion, d'une localisation ou d'un résultat d'examen.
-        Écris un diagnostic par ligne, le plus important en premier.
-        Ne cite ni code, ni acte, ni médicament. N'inclus pas un diagnostic seulement suspecté, nié ou écarté.
-        Si aucun diagnostic n'est identifiable, réponds AUCUN.
+        Liste chaque problème de santé du patient écrit dans le texte : maladies, lésions, symptômes,
+        circonstances d'un traumatisme.
+        Un acte, une intervention, un examen ou un médicament n'est pas un problème : ne le liste pas ;
+        nomme seulement la maladie qu'il traite, si elle est écrite.
+        Reprends ce qui est écrit, sans l'interpréter : ne transforme pas un problème en un autre
+        et n'ajoute aucun problème absent du texte.
+        Écris les abréviations médicales en toutes lettres, selon le contexte.
+        Un problème par ligne, en français médical standard, sans code.
+        N'inclus pas un diagnostic seulement suspecté, nié ou écarté.
+        Si aucun problème n'est écrit, réponds AUCUN.
         Aucune explication.
     """;
 

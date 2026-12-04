@@ -8,6 +8,7 @@ import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.providers.Providers;
 import com.medicaltools.matcher.EmbeddingRetriever;
+import com.medicaltools.matcher.Finding;
 import com.medicaltools.matcher.MatchingPipeline;
 import com.medicaltools.matcher.Pipelines;
 import com.medicaltools.matcher.eval.EvalCase.CaseResult;
@@ -28,7 +29,7 @@ import java.util.stream.Stream;
 
 // прогон размеченных документов через тот же пайплайн, что у web, и сводка:
 //   найдено / не дошло до LLM (фразу не выписали или поиск не нашёл код) / потеряно выбором (был, LLM не выбрала),
-//   лишние коды, запрещённые коды, верный ли главный код, время.
+//   лишние коды, запрещённые коды, время.
 // Формат папки — см. EvalCase. Аргумент — номенклатура (CIM10 по умолчанию); EVAL_VERBOSE=1 — не глушить вывод пайплайна
 public class EvalMain {
 
@@ -54,25 +55,28 @@ public class EvalMain {
         boolean verbose = "1".equals(System.getenv("EVAL_VERBOSE"));
         PrintStream out = System.out;
         List<CaseResult> results = new ArrayList<>();
+        List<List<Finding>> answers = new ArrayList<>();
         for (EvalCase c : cases) {
             out.printf("%s … ", c.name());
             long start = System.currentTimeMillis();
-            List<String> returned;
+            List<Finding> findings;
             if (!verbose) System.setOut(new PrintStream(OutputStream.nullOutputStream()));
             try {
-                returned = pipeline.match(c.text()).stream().map(NomenclatureEntry::code).toList();
+                findings = pipeline.match(c.text());
             } finally {
                 System.setOut(out);
             }
+            List<String> returned = Finding.allCodes(findings).stream().map(NomenclatureEntry::code).toList();
             CaseResult r = c.score(returned, recording.takeSeen(), System.currentTimeMillis() - start);
             results.add(r);
+            answers.add(findings);
             out.printf("%d/%d, %d s%n", r.found().size(), r.expectedCount(), r.millis() / 1000);
         }
 
         out.println();
         out.printf("%s, model %s, embeddings %s, %d documents%n%n",
                 nomenclature, config.chatModel(), config.embedModel(), results.size());
-        results.forEach(r -> printCase(out, nomenclature, r));
+        for (int i = 0; i < results.size(); i++) printCase(out, nomenclature, results.get(i), answers.get(i));
         printSummary(out, results);
     }
 
@@ -92,10 +96,13 @@ public class EvalMain {
         }
     }
 
-    private static void printCase(PrintStream out, Nomenclature n, CaseResult r) {
-        out.printf("== %s: %d/%d найдено, главный %s, %d с%n", r.name(), r.found().size(), r.expectedCount(),
-                r.mainOk() ? "верный" : "НЕВЕРНЫЙ", r.millis() / 1000);
-        out.println("   ответ:            " + codes(n, r.returned()));
+    private static void printCase(PrintStream out, Nomenclature n, CaseResult r, List<Finding> findings) {
+        out.printf("== %s: %d/%d найдено, %d с%n", r.name(), r.found().size(), r.expectedCount(), r.millis() / 1000);
+        if (findings.isEmpty()) out.println("   ответ:            —");
+        for (Finding f : findings) {
+            out.printf("   %-18s %s%n", f.problem() == null ? "ответ:" : f.problem() + ":",
+                    codes(n, f.codes().stream().map(NomenclatureEntry::code).toList()));
+        }
         if (!r.notRetrieved().isEmpty()) out.println("   не дошёл до LLM:  " + groups(n, r.notRetrieved()));
         if (!r.notChosen().isEmpty())    out.println("   потерян выбором:  " + groups(n, r.notChosen()));
         if (!r.extra().isEmpty())        out.println("   лишние:           " + codes(n, r.extra()));
@@ -110,7 +117,6 @@ public class EvalMain {
         int returned = results.stream().mapToInt(r -> r.returned().size()).sum();
         int extra = results.stream().mapToInt(r -> r.extra().size()).sum();
         int forbidden = results.stream().mapToInt(r -> r.forbiddenHits().size()).sum();
-        long mainOk = results.stream().filter(CaseResult::mainOk).count();
         long seconds = results.stream().mapToLong(CaseResult::millis).sum() / 1000;
         return String.format(Locale.ROOT, """
                 найдено:            %d/%d (%s)
@@ -118,11 +124,10 @@ public class EvalMain {
                   потеряно выбором: %d
                 точность ответа:    %d/%d кодов верные (%s), лишних %d
                 запрещённых кодов:  %d
-                главный код верный: %d/%d
                 время:              %d с всего, %d с на документ""",
                 found, expected, pct(found, expected), notRetrieved, notChosen,
                 returned - extra, returned, pct(returned - extra, returned), extra,
-                forbidden, mainOk, results.size(), seconds, results.isEmpty() ? 0 : seconds / results.size());
+                forbidden, seconds, results.isEmpty() ? 0 : seconds / results.size());
     }
 
     private static void printSummary(PrintStream out, List<CaseResult> results) {

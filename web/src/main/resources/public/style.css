@@ -109,30 +109,20 @@ button:disabled { opacity: 0.5; cursor: progress; }
 .codes { margin: 0; padding: 0; list-style: none; }
 .codes li + li { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 
+/* группа = проблема из текста + подходящие ей коды; все коды равнозначны — выбирает врач */
+.problem { margin-bottom: 6px; font-weight: 600; }
+.group-codes { margin: 0; padding: 0; list-style: none; }
+.group-codes li { display: flex; align-items: baseline; gap: 12px; }
+.group-codes li + li { margin-top: 4px; }
+
 .result .code {
+    flex: 0 0 auto;
+    min-width: 5.5em;
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 2rem;
+    font-size: 1.3rem;
     font-weight: 700;
     letter-spacing: 0.05em;
 }
-/* второстепенные коды (DAS) — мельче, главный код остаётся заметным */
-.codes li + li .code { font-size: 1.4rem; }
-
-.role {
-    display: inline-block;
-    margin-left: 10px;
-    padding: 2px 8px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-family: inherit;
-    font-size: 0.8rem;
-    font-weight: 600;
-    letter-spacing: 0;
-    vertical-align: middle;
-}
-
-.result .name { margin-top: 4px; }
 
 /* атрибут hidden должен побеждать display из классов выше */
 [hidden] { display: none !important; }

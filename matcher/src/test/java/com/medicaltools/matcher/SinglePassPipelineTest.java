@@ -22,7 +22,7 @@ class SinglePassPipelineTest {
                 new LlmMatcher(llm, Nomenclature.CCAM),
                 1);
 
-        assertEquals(List.of("BBBB002"), pipeline.match("texte").stream().map(NomenclatureEntry::code).toList());
+        assertEquals(List.of("BBBB002"), Finding.allCodes(pipeline.match("texte")).stream().map(NomenclatureEntry::code).toList());
         assertTrue(llm.lastPrompt.contains("BBBB002|deux"));
         assertFalse(llm.lastPrompt.contains("AAAA001"), "only topK candidates reach the LLM");
     }

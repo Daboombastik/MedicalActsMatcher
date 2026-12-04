@@ -99,26 +99,33 @@ async function errorMessage(res) {
     }
 }
 
-// ответ {"nomenclature", "codes": [{"code","name"}]}; для CIM-10 первый код — DP, остальные — DAS.
+// ответ {"nomenclature", "findings": [{"problem", "codes": [{"code","name"}]}], "codes"}:
+// проблема из текста и подходящие ей коды — подсказки, диагноз выбирает врач. problem == null — без заголовка (CCAM).
 // Данные с сервера вставляем только через textContent, не innerHTML — защита от XSS
 function showResult(data) {
-    codesEl.replaceChildren(...data.codes.map((item, i) => {
-        const li = document.createElement('li');
-        const code = document.createElement('div');
-        code.className = 'code';
-        code.textContent = item.code;
-        if (data.nomenclature === 'CIM10') {
-            const role = document.createElement('span');
-            role.className = 'role';
-            role.textContent = i === 0 ? 'DP' : 'DAS';
-            role.title = i === 0 ? 'Diagnostic principal' : 'Diagnostic associé significatif';
-            code.append(role);
+    codesEl.replaceChildren(...data.findings.map(finding => {
+        const group = document.createElement('li');
+        if (finding.problem) {
+            const problem = document.createElement('div');
+            problem.className = 'problem';
+            problem.textContent = finding.problem;
+            group.append(problem);
         }
-        const name = document.createElement('div');
-        name.className = 'name';
-        name.textContent = item.name;
-        li.append(code, name);
-        return li;
+        const list = document.createElement('ul');
+        list.className = 'group-codes';
+        list.append(...finding.codes.map(item => {
+            const li = document.createElement('li');
+            const code = document.createElement('span');
+            code.className = 'code';
+            code.textContent = item.code;
+            const name = document.createElement('span');
+            name.className = 'name';
+            name.textContent = item.name;
+            li.append(code, name);
+            return li;
+        }));
+        group.append(list);
+        return group;
     }));
     resultEl.hidden = false;
 }

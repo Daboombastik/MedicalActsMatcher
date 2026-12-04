@@ -15,7 +15,7 @@ class EvalCaseTest {
 
     private static final String EXPECTED = """
             # traumatisme
-            S00.1                  # DP
+            S00.1
             e11.20 | E11.70
             I48.9
             !S06                   # pas d'atteinte intracrânienne dans le texte
@@ -50,15 +50,7 @@ class EvalCaseTest {
         assertEquals(List.of(Set.of("S001")), r.notRetrieved());
         assertEquals(List.of("S065", "R529"), r.extra());
         assertEquals(List.of("S065"), r.forbiddenHits());
-        assertFalse(r.mainOk());
         assertEquals(3, r.expectedCount());
-    }
-
-    @Test
-    void mainCodeIsFirstReturnedInFirstGroup() {
-        assertTrue(sample().score(List.of("S00.1", "I489"), Set.of(), 0).mainOk());
-        assertFalse(sample().score(List.of("I489", "S001"), Set.of(), 0).mainOk());
-        assertFalse(sample().score(List.of(), Set.of(), 0).mainOk());
     }
 
     @Test
@@ -71,7 +63,6 @@ class EvalCaseTest {
         assertTrue(s.contains("потеряно выбором: 1"), s);
         assertTrue(s.contains("1/3 кодов верные (33%), лишних 2"), s);
         assertTrue(s.contains("запрещённых кодов:  1"), s);
-        assertTrue(s.contains("главный код верный: 1/2"), s);
         assertTrue(s.contains("6 с всего, 3 с на документ"), s);
     }
 

@@ -4,13 +4,15 @@ import com.medicaltools.common.connectors.llm.LlmConnector;
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 
-// для каждой выписанной фразы (диагноза) — свои кандидаты и отдельный запрос к LLM за одним кодом.
+// для каждой проблемы, выписанной из текста, — свои кандидаты и отдельный запрос к LLM за подходящими кодами
+// (до CODES_PER_PROBLEM: врач выбирает сам, например S00.1 или S00.8 для гематомы орбито-височной области).
 // В общем списке на все фразы у каждой оставалось 5–30 мест, а правильный код по эмбеддингу часто на 20–150-м.
-// Порядок кодов = порядок фраз (главная первой → DP). Ничего не выписано — один проход по всему тексту (fallback)
+// Ничего не выписано — один проход по всему тексту (fallback)
 public class PerItemPipeline implements MatchingPipeline {
 
     private final ItemExtractor extractor;
@@ -35,23 +37,28 @@ public class PerItemPipeline implements MatchingPipeline {
         this.fallback = fallback;
     }
 
+    static final int CODES_PER_PROBLEM = 3;
+
     @Override
-    public List<NomenclatureEntry> match(String text) {
+    public List<Finding> match(String text) {
         List<String> items = extractor.extract(text);
         if (items.isEmpty()) return fallback.match(text);
 
-        // по коду без повторов: две фразы могут дать один код (синонимы одного диагноза)
-        Map<String, NomenclatureEntry> codes = new LinkedHashMap<>();
+        // код, уже предложенный для предыдущей проблемы, второй раз не показываем
+        Set<String> shown = new HashSet<>();
+        List<Finding> findings = new ArrayList<>();
         for (String item : items) {
-            if (codes.size() >= nomenclature.maxCodes()) break;
+            if (shown.size() >= nomenclature.maxCodes()) break;
             List<NomenclatureEntry> candidates = retriever.retrieve(item, perItemTopK);
             if (candidates.isEmpty()) continue;
-            String prompt = itemPrompt.formatted(text, item, LlmMatcher.candidateList(candidates));
-            String answer = llm.complete(prompt);
-            List<NomenclatureEntry> chosen = answerParser.parseAnswer(answer, candidates);
-            System.out.println("ITEM: " + item + " -> " + chosen.stream().map(NomenclatureEntry::code).toList());
-            if (!chosen.isEmpty()) codes.putIfAbsent(chosen.getFirst().code(), chosen.getFirst());
+            String answer = llm.complete(itemPrompt.formatted(text, item, LlmMatcher.candidateList(candidates)));
+            List<NomenclatureEntry> codes = answerParser.parseAnswer(answer, candidates).stream()
+                    .filter(e -> shown.add(e.code()))
+                    .limit(CODES_PER_PROBLEM)
+                    .toList();
+            System.out.println("ITEM: " + item + " -> " + codes.stream().map(NomenclatureEntry::code).toList());
+            if (!codes.isEmpty()) findings.add(new Finding(item, codes));
         }
-        return List.copyOf(codes.values());
+        return findings;
     }
 }

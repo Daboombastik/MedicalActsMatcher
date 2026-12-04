@@ -1,7 +1,7 @@
 package com.medicaltools.web.handlers;
 
 import com.medicaltools.common.model.Nomenclature;
-import com.medicaltools.common.model.NomenclatureEntry;
+import com.medicaltools.matcher.Finding;
 import com.medicaltools.matcher.MatchingPipeline;
 import com.medicaltools.web.dto.MatchRequest;
 import com.medicaltools.web.dto.MatchResponse;
@@ -58,7 +58,7 @@ public final class Handlers {
         log.info("Matching {} chars against {}", request.text().length(), nomenclature);
         log.debug("Text: {}", request.text());   // медицинский текст — только на уровне debug
 
-        List<NomenclatureEntry> found = pipeline.match(request.text());
+        List<Finding> found = pipeline.match(request.text());
         if (found.isEmpty()) {
             throw new NotFoundResponse("No matching " + nomenclature + " code found");
         }

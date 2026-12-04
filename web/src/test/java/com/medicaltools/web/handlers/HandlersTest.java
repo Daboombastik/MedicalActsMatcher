@@ -2,6 +2,7 @@ package com.medicaltools.web.handlers;
 
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
+import com.medicaltools.matcher.Finding;
 import com.medicaltools.web.dto.MatchResponse;
 import io.javalin.http.BadRequestResponse;
 import org.junit.jupiter.api.Test;
@@ -34,15 +35,19 @@ class HandlersTest {
     }
 
     @Test
-    void responseListsCodesInOrderWithDisplayFormatAndNoEmbedding() {
+    void responseGroupsCodesByProblemWithDisplayFormatAndNoEmbedding() {
+        var i251 = new NomenclatureEntry(Nomenclature.CIM10, "I251", "Cardiopathie artérioscléreuse", new float[]{1});
+        var r529 = new NomenclatureEntry(Nomenclature.CIM10, "R529", "Douleur, sans précision", null);
         var response = MatchResponse.from(Nomenclature.CIM10, List.of(
-                new NomenclatureEntry(Nomenclature.CIM10, "I251", "Cardiopathie artérioscléreuse", new float[]{1}),
-                new NomenclatureEntry(Nomenclature.CIM10, "E119", "Diabète sucré de type 2, sans complication", null)));
+                new Finding("Maladie coronarienne", List.of(i251)),
+                new Finding("Douleur généralisée", List.of(r529))));
 
         assertEquals(
-                "{\"nomenclature\":\"CIM10\",\"codes\":["
-                        + "{\"code\":\"I25.1\",\"name\":\"Cardiopathie artérioscléreuse\"},"
-                        + "{\"code\":\"E11.9\",\"name\":\"Diabète sucré de type 2, sans complication\"}]}",
+                "{\"nomenclature\":\"CIM10\",\"findings\":["
+                        + "{\"problem\":\"Maladie coronarienne\",\"codes\":[{\"code\":\"I25.1\",\"name\":\"Cardiopathie artérioscléreuse\"}]},"
+                        + "{\"problem\":\"Douleur généralisée\",\"codes\":[{\"code\":\"R52.9\",\"name\":\"Douleur, sans précision\"}]}],"
+                        + "\"codes\":[{\"code\":\"I25.1\",\"name\":\"Cardiopathie artérioscléreuse\"},"
+                        + "{\"code\":\"R52.9\",\"name\":\"Douleur, sans précision\"}]}",
                 new JsonMapper().writeValueAsString(response));
     }
 }

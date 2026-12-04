@@ -16,8 +16,8 @@ import java.util.Set;
 // размеченный документ: <имя>.txt (текст) + <имя>.expected (эталон) в папке eval/<номенклатура>/.
 // Формат .expected, по строке на ожидаемый код:
 //   # комментарий
-//   S00.1                   первая строка — главный код (DP для CIM-10, сам акт для CCAM)
-//   E11.20 | E11.70         группа: засчитывается любой из кодов
+//   S00.1                   ожидаемый код
+//   E11.20 | E11.70         группа: засчитывается любой из кодов (врач выбрал бы один из них)
 //   !S06                    запрещено: код с таким началом — опасная ошибка (выдуманная лишняя тяжесть)
 // Коды можно писать с точкой и в любом регистре; после кода допустим комментарий через #
 public record EvalCase(String name, Nomenclature nomenclature, String text,
@@ -83,13 +83,12 @@ public record EvalCase(String name, Nomenclature nomenclature, String text,
         List<String> forbiddenHits = codes.stream()
                 .filter(code -> forbidden.stream().anyMatch(code::startsWith))
                 .toList();
-        boolean mainOk = !codes.isEmpty() && expected.getFirst().contains(codes.getFirst());
-        return new CaseResult(name, codes, found, notChosen, notRetrieved, extra, forbiddenHits, mainOk, millis);
+        return new CaseResult(name, codes, found, notChosen, notRetrieved, extra, forbiddenHits, millis);
     }
 
     public record CaseResult(String name, List<String> returned, List<Set<String>> found,
                              List<Set<String>> notChosen, List<Set<String>> notRetrieved,
-                             List<String> extra, List<String> forbiddenHits, boolean mainOk, long millis) {
+                             List<String> extra, List<String> forbiddenHits, long millis) {
 
         public int expectedCount() {
             return found.size() + notChosen.size() + notRetrieved.size();

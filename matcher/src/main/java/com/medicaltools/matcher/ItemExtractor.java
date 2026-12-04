@@ -10,7 +10,8 @@ import java.util.regex.Pattern;
 // по фразе на строку, главное первым. Сколько фраз — решает модель
 public class ItemExtractor {
 
-    static final int MAX_ITEMS = 8;
+    // проблем в тексте может быть много (CIM-10: каждой нужен свой код), но не бесконечно
+    static final int MAX_ITEMS = 15;
     // маркеры списка, которые модель любит ставить: "- ", "* ", "• ", "1. ", "2) "
     private static final Pattern LIST_MARKER = Pattern.compile("^\\s*(?:[-*•]+|\\d+[.)])\\s*");
     // модель дописывает код, хотя просили без кодов: "Maladie coronarienne (ICD-10: I25.10)", "Occlusion (I25.510)",

@@ -35,9 +35,12 @@ public class Main {
 //        альтернатива без LLM/эмбеддингов:
 //        new SinglePassPipeline(new TokenOverlapRetriever(nomenclature), new TokenOverlapMatcher(), target.topK());
 
-        List<NomenclatureEntry> result = pipeline.match(text);
-        if (result.isEmpty()) System.out.println("Entry: not found");
-        result.forEach(e -> System.out.println("Entry: " + e));
+        List<Finding> findings = pipeline.match(text);
+        if (findings.isEmpty()) System.out.println("Not found");
+        for (Finding finding : findings) {
+            System.out.println(finding.problem() == null ? "Codes:" : finding.problem());
+            finding.codes().forEach(e -> System.out.println("  " + target.display(e.code()) + "  " + e.name()));
+        }
     }
 }
 //source .env && mvn -pl matcher exec:java -Dexec.mainClass="com.medicaltools.matcher.Main" [-Dexec.args=CIM10]

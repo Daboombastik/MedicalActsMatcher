@@ -101,7 +101,8 @@ class LlmMatcherTest {
 
         var cim10 = new FakeLlmConnector("AUCUN");
         new LlmMatcher(cim10, Nomenclature.CIM10).match("Coronaropathie", CIM10_CANDIDATES);
-        assertTrue(cim10.lastPrompt.contains("diagnostic principal"));
+        assertTrue(cim10.lastPrompt.contains("CIM-10"));
+        assertFalse(cim10.lastPrompt.contains("diagnostic principal"), "no DP: the doctor chooses");
         assertTrue(cim10.lastPrompt.contains("Coronaropathie"));
         assertTrue(cim10.lastPrompt.contains("I251|Cardiopathie artérioscléreuse"));
         assertFalse(cim10.lastPrompt.contains("CCAM"));

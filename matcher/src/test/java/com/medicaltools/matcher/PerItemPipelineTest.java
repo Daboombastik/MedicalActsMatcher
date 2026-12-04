@@ -21,8 +21,15 @@ class PerItemPipelineTest {
         return new NomenclatureEntry(Nomenclature.CIM10, code, "libellé " + code, null);
     }
 
-    private static List<String> codes(List<NomenclatureEntry> entries) {
-        return entries.stream().map(NomenclatureEntry::code).toList();
+    private static List<String> codes(List<Finding> findings) {
+        return Finding.allCodes(findings).stream().map(NomenclatureEntry::code).toList();
+    }
+
+    // "проблема=код,код" — чтобы проверять и группировку, и порядок
+    private static List<String> groups(List<Finding> findings) {
+        return findings.stream()
+                .map(f -> f.problem() + "=" + String.join(",", f.codes().stream().map(NomenclatureEntry::code).toList()))
+                .toList();
     }
 
     // первый запрос — извлечение, дальше ответ зависит от промпта
@@ -51,19 +58,27 @@ class PerItemPipelineTest {
     private static final MatchingPipeline NO_FALLBACK = text -> { throw new AssertionError("fallback not expected"); };
 
     @Test
-    void choosesOneCodePerItemAmongItsOwnCandidatesInItemOrder() {
+    void suggestsCodesPerProblemAmongItsOwnCandidates() {
         var retriever = new ScriptedRetriever(Map.of(
-                "Cardiopathie ischémique", List.of(e("I259"), e("I251")),
-                "Diabète de type 2", List.of(e("E1190"), e("E1120"))));
-        var llm = new ScriptedLlm("Cardiopathie ischémique\nDiabète de type 2",
-                prompt -> prompt.contains("##Cardiopathie") ? "I25.1" : "E11.20\nE11.90");
+                "Hématome orbito-temporal", List.of(e("S001"), e("S008"), e("S065")),
+                "Douleur généralisée", List.of(e("R529"), e("R520"))));
+        var llm = new ScriptedLlm("Hématome orbito-temporal\nDouleur généralisée",
+                prompt -> prompt.contains("##Hématome") ? "S00.1\nS00.8" : "R52.9");
 
         var result = pipeline(llm, retriever, NO_FALLBACK).match("compte rendu");
 
-        assertEquals(List.of("I251", "E1120"), codes(result), "one code per item, item order kept");
-        assertEquals(List.of("Cardiopathie ischémique", "Diabète de type 2"), retriever.queries);
-        assertTrue(llm.prompts.get(1).startsWith("compte rendu##Cardiopathie ischémique##"), "document and item in prompt");
-        assertFalse(llm.prompts.get(1).contains("E1120"), "only this item's candidates");
+        assertEquals(List.of("Hématome orbito-temporal=S001,S008", "Douleur généralisée=R529"), groups(result),
+                "several codes per problem, problems in text order");
+        assertEquals(List.of("Hématome orbito-temporal", "Douleur généralisée"), retriever.queries);
+        assertTrue(llm.prompts.get(1).startsWith("compte rendu##Hématome orbito-temporal##"), "document and problem in prompt");
+        assertFalse(llm.prompts.get(1).contains("R529"), "only this problem's candidates");
+    }
+
+    @Test
+    void capsCodesPerProblem() {
+        var retriever = new ScriptedRetriever(Map.of("Chute", List.of(e("W170"), e("W110"), e("W140"), e("W179"))));
+        var llm = new ScriptedLlm("Chute", prompt -> "W17.0\nW11.0\nW14.0\nW17.9");
+        assertEquals(PerItemPipeline.CODES_PER_PROBLEM, codes(pipeline(llm, retriever, NO_FALLBACK).match("cr")).size());
     }
 
     @Test
@@ -76,7 +91,8 @@ class PerItemPipelineTest {
         var llm = new ScriptedLlm("Coronaropathie\nAthérome coronaire\nFatigue\nRien",
                 prompt -> prompt.contains("##Fatigue") ? "AUCUN" : "I251");
 
-        assertEquals(List.of("I251"), codes(pipeline(llm, retriever, NO_FALLBACK).match("cr")));
+        assertEquals(List.of("Coronaropathie=I251"), groups(pipeline(llm, retriever, NO_FALLBACK).match("cr")),
+                "a code already suggested is not repeated; problems without codes are left out");
         assertEquals(4, llm.prompts.size(), "extraction + 3 items; no LLM call for an item without candidates");
     }
 
@@ -90,7 +106,7 @@ class PerItemPipelineTest {
     @Test
     void fallsBackWhenNothingExtracted() {
         var llm = new ScriptedLlm("AUCUN", prompt -> { throw new AssertionError(); });
-        MatchingPipeline fallback = text -> List.of(e("R69"));
+        MatchingPipeline fallback = text -> List.of(new Finding(null, List.of(e("R69"))));
         assertEquals(List.of("R69"), codes(pipeline(llm, new ScriptedRetriever(Map.of()), fallback).match("cr")));
     }
 }
