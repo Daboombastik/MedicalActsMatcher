@@ -44,3 +44,6 @@ resources/acts/DB_FILE
 /.mcp.json
 # CIM-10 FR PMSI (ANS SMT, CC BY-NC-ND 3.0 IGO) — не коммитим, скачивается отдельно
 resources/cim10/
+
+# размеченные документы для EvalMain: медицинские тексты, даже обезличенные, в git не кладём
+/eval/

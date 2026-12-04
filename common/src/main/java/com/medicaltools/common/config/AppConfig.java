@@ -35,6 +35,8 @@ public final class AppConfig {
     // Сменили модель — пересчитать все эмбеддинги (EmbedMain): запрос и база должны быть одной модели
     public String embedModel()        { return orDefault("EMBED_MODEL", "bge-m3"); }
     public String serverPort()        { return orDefault("SERVER_PORT", "7070"); }
+    // размеченные документы для EvalMain: <dir>/cim10/*.txt + *.expected, <dir>/ccam/…; не в git (медицинские тексты)
+    public String evalDir()           { return orDefault("EVAL_DIR", "./eval"); }
     // сколько ждать установки соединения: Ollama не запущена / недоступна по сети
     public Duration ollamaConnectTimeout() { return positiveSeconds("OLLAMA_CONNECT_TIMEOUT_SECONDS", 3); }
     // сколько ждать ответа целиком: LLM на CPU думает долго, первый запрос ещё и грузит модель.

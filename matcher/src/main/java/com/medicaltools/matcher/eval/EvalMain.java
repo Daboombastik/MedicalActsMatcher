@@ -1,0 +1,149 @@
+package com.medicaltools.matcher.eval;
+
+import com.medicaltools.common.config.AppConfig;
+import com.medicaltools.common.connectors.db.NomenclatureDbConnector;
+import com.medicaltools.common.connectors.embedding.EmbeddingConnector;
+import com.medicaltools.common.connectors.llm.LlmConnector;
+import com.medicaltools.common.model.Nomenclature;
+import com.medicaltools.common.model.NomenclatureEntry;
+import com.medicaltools.common.providers.Providers;
+import com.medicaltools.matcher.EmbeddingRetriever;
+import com.medicaltools.matcher.MatchingPipeline;
+import com.medicaltools.matcher.Pipelines;
+import com.medicaltools.matcher.eval.EvalCase.CaseResult;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.PrintStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+// прогон размеченных документов через тот же пайплайн, что у web, и сводка:
+//   найдено / не дошло до LLM (фразу не выписали или поиск не нашёл код) / потеряно выбором (был, LLM не выбрала),
+//   лишние коды, запрещённые коды, верный ли главный код, время.
+// Формат папки — см. EvalCase. Аргумент — номенклатура (CIM10 по умолчанию); EVAL_VERBOSE=1 — не глушить вывод пайплайна
+public class EvalMain {
+
+    public static void main(String[] args) {
+        AppConfig config = AppConfig.fromEnv();
+        Nomenclature nomenclature = args.length > 0
+                ? Nomenclature.valueOf(args[0].toUpperCase(Locale.ROOT)) : Nomenclature.CIM10;
+        List<EvalCase> cases = loadCases(Path.of(config.evalDir(), nomenclature.name().toLowerCase(Locale.ROOT)),
+                nomenclature);
+
+        List<NomenclatureEntry> entries;
+        Map<String, List<float[]>> synonymVectors;
+        try (NomenclatureDbConnector db = Providers.db(config)) {
+            entries = db.findWithEmbedding(nomenclature);
+            synonymVectors = db.findSynonymEmbeddings(nomenclature);
+        }
+        LlmConnector llm = Providers.llm(config);
+        EmbeddingConnector embedding = Providers.embedding(config);
+        var recording = new RecordingRetriever(
+                new EmbeddingRetriever(embedding, entries, synonymVectors, Pipelines.SYNONYM_TOP_K));
+        MatchingPipeline pipeline = Pipelines.llm(nomenclature, llm, recording);
+
+        boolean verbose = "1".equals(System.getenv("EVAL_VERBOSE"));
+        PrintStream out = System.out;
+        List<CaseResult> results = new ArrayList<>();
+        for (EvalCase c : cases) {
+            out.printf("%s … ", c.name());
+            long start = System.currentTimeMillis();
+            List<String> returned;
+            if (!verbose) System.setOut(new PrintStream(OutputStream.nullOutputStream()));
+            try {
+                returned = pipeline.match(c.text()).stream().map(NomenclatureEntry::code).toList();
+            } finally {
+                System.setOut(out);
+            }
+            CaseResult r = c.score(returned, recording.takeSeen(), System.currentTimeMillis() - start);
+            results.add(r);
+            out.printf("%d/%d, %d s%n", r.found().size(), r.expectedCount(), r.millis() / 1000);
+        }
+
+        out.println();
+        out.printf("%s, model %s, embeddings %s, %d documents%n%n",
+                nomenclature, config.chatModel(), config.embedModel(), results.size());
+        results.forEach(r -> printCase(out, nomenclature, r));
+        printSummary(out, results);
+    }
+
+    static List<EvalCase> loadCases(Path dir, Nomenclature nomenclature) {
+        if (!Files.isDirectory(dir)) {
+            throw new IllegalStateException("No eval directory " + dir + " (EVAL_DIR/<nomenclature>)");
+        }
+        try (Stream<Path> files = Files.list(dir)) {
+            List<EvalCase> cases = files.filter(p -> p.getFileName().toString().endsWith(".txt"))
+                    .sorted()
+                    .map(p -> EvalCase.load(p, nomenclature))
+                    .toList();
+            if (cases.isEmpty()) throw new IllegalStateException("No *.txt cases in " + dir);
+            return cases;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void printCase(PrintStream out, Nomenclature n, CaseResult r) {
+        out.printf("== %s: %d/%d найдено, главный %s, %d с%n", r.name(), r.found().size(), r.expectedCount(),
+                r.mainOk() ? "верный" : "НЕВЕРНЫЙ", r.millis() / 1000);
+        out.println("   ответ:            " + codes(n, r.returned()));
+        if (!r.notRetrieved().isEmpty()) out.println("   не дошёл до LLM:  " + groups(n, r.notRetrieved()));
+        if (!r.notChosen().isEmpty())    out.println("   потерян выбором:  " + groups(n, r.notChosen()));
+        if (!r.extra().isEmpty())        out.println("   лишние:           " + codes(n, r.extra()));
+        if (!r.forbiddenHits().isEmpty()) out.println("   ЗАПРЕЩЁННЫЕ:      " + codes(n, r.forbiddenHits()));
+    }
+
+    static String summary(List<CaseResult> results) {
+        int expected = results.stream().mapToInt(CaseResult::expectedCount).sum();
+        int found = results.stream().mapToInt(r -> r.found().size()).sum();
+        int notRetrieved = results.stream().mapToInt(r -> r.notRetrieved().size()).sum();
+        int notChosen = results.stream().mapToInt(r -> r.notChosen().size()).sum();
+        int returned = results.stream().mapToInt(r -> r.returned().size()).sum();
+        int extra = results.stream().mapToInt(r -> r.extra().size()).sum();
+        int forbidden = results.stream().mapToInt(r -> r.forbiddenHits().size()).sum();
+        long mainOk = results.stream().filter(CaseResult::mainOk).count();
+        long seconds = results.stream().mapToLong(CaseResult::millis).sum() / 1000;
+        return String.format(Locale.ROOT, """
+                найдено:            %d/%d (%s)
+                  не дошло до LLM:  %d
+                  потеряно выбором: %d
+                точность ответа:    %d/%d кодов верные (%s), лишних %d
+                запрещённых кодов:  %d
+                главный код верный: %d/%d
+                время:              %d с всего, %d с на документ""",
+                found, expected, pct(found, expected), notRetrieved, notChosen,
+                returned - extra, returned, pct(returned - extra, returned), extra,
+                forbidden, mainOk, results.size(), seconds, results.isEmpty() ? 0 : seconds / results.size());
+    }
+
+    private static void printSummary(PrintStream out, List<CaseResult> results) {
+        out.println();
+        out.println("ИТОГО");
+        out.println(summary(results));
+    }
+
+    private static String pct(int part, int whole) {
+        return whole == 0 ? "—" : Math.round(100.0 * part / whole) + "%";
+    }
+
+    private static String codes(Nomenclature n, List<String> codes) {
+        return codes.isEmpty() ? "—" : codes.stream().map(n::display).collect(Collectors.joining(", "));
+    }
+
+    private static String groups(Nomenclature n, List<Set<String>> groups) {
+        return groups.stream()
+                .map(g -> g.stream().map(n::display).collect(Collectors.joining("|")))
+                .collect(Collectors.joining(", "));
+    }
+}
+
+//source .env && mvn -q install -DskipTests && mvn -pl matcher exec:java -Dexec.mainClass="com.medicaltools.matcher.eval.EvalMain" [-Dexec.args=CCAM]
