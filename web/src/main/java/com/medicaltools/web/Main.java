@@ -58,6 +58,7 @@ public class Main {
                 config.cim10DictionaryPath().orElse("built-in dictionnaire.tsv"));
         Map<Nomenclature, MatchingPipeline> pipelines = new EnumMap<>(Nomenclature.class);
         Map<Nomenclature, Integer> entries = new EnumMap<>(Nomenclature.class);
+        Map<Nomenclature, Map<String, String>> categories = new EnumMap<>(Nomenclature.class);
         try (NomenclatureDbConnector db = Providers.db(config)) {
             for (Nomenclature nomenclature : Nomenclature.values()) {
                 List<NomenclatureEntry> loaded = db.findWithEmbedding(nomenclature);
@@ -70,6 +71,8 @@ public class Main {
                 Map<String, List<float[]>> synonymVectors = db.findSynonymEmbeddings(nomenclature);
                 log.info("{}: loaded {} entries with embeddings, {} with synonym embeddings",
                         nomenclature, loaded.size(), synonymVectors.size());
+                categories.put(nomenclature, db.findCategories(nomenclature));
+                log.info("{}: {} category names", nomenclature, categories.get(nomenclature).size());
                 pipelines.put(nomenclature, Pipelines.llm(nomenclature, choice, llm, embedding, loaded, synonymVectors, dictionary));
             }
         }
@@ -77,7 +80,7 @@ public class Main {
             throw new IllegalStateException("No nomenclature with embeddings in " + config.dbPath());
         }
 
-        var handlers = new Handlers(pipelines, entries, new CorrectionLog(Path.of(config.cim10CorrectionsPath())));
+        var handlers = new Handlers(pipelines, entries, categories, new CorrectionLog(Path.of(config.cim10CorrectionsPath())));
 
         Javalin.create(conf -> {
             conf.http.prefer405over404 = true;   // GET /api/match -> 405, а не 404

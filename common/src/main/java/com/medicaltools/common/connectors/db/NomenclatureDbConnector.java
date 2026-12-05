@@ -17,4 +17,10 @@ public interface NomenclatureDbConnector extends DbConnector<NomenclatureEntry> 
     void saveSynonymEmbeddings(NomenclatureEntry entry, List<float[]> embeddings);
     // код → векторы его синонимов (только записи, у которых они посчитаны)
     Map<String, List<float[]>> findSynonymEmbeddings(Nomenclature nomenclature);
+
+    // названия категорий (CIM-10: трёхзначные S00, I48 — в LIBCIM10MULTI их нет, берём из ClaML).
+    // Отдельная таблица: в поиск они не идут, только заголовки групп кодов в вебе. Сохранение заменяет все категории
+    // номенклатуры; нет таблицы или категорий — пустая карта
+    void saveCategories(Nomenclature nomenclature, Map<String, String> names);
+    Map<String, String> findCategories(Nomenclature nomenclature);
 }

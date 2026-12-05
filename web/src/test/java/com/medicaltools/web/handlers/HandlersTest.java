@@ -40,14 +40,16 @@ class HandlersTest {
         var r529 = new NomenclatureEntry(Nomenclature.CIM10, "R529", "Douleur, sans précision", null);
         var response = MatchResponse.from(Nomenclature.CIM10, List.of(
                 new Finding("Maladie coronarienne", List.of(i251)),
-                new Finding("Douleur généralisée", List.of(r529))));
+                new Finding("Douleur généralisée", List.of(r529))),
+                java.util.Map.of("I25", "Cardiopathie ischémique chronique", "S00", "not shown: no S00 code"));
 
         assertEquals(
                 "{\"nomenclature\":\"CIM10\",\"findings\":["
                         + "{\"problem\":\"Maladie coronarienne\",\"codes\":[{\"code\":\"I25.1\",\"name\":\"Cardiopathie artérioscléreuse\"}]},"
                         + "{\"problem\":\"Douleur généralisée\",\"codes\":[{\"code\":\"R52.9\",\"name\":\"Douleur, sans précision\"}]}],"
                         + "\"codes\":[{\"code\":\"I25.1\",\"name\":\"Cardiopathie artérioscléreuse\"},"
-                        + "{\"code\":\"R52.9\",\"name\":\"Douleur, sans précision\"}]}",
+                        + "{\"code\":\"R52.9\",\"name\":\"Douleur, sans précision\"}],"
+                        + "\"categories\":{\"I25\":\"Cardiopathie ischémique chronique\"}}",
                 new JsonMapper().writeValueAsString(response));
     }
 }

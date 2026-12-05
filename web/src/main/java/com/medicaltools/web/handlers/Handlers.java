@@ -43,11 +43,14 @@ public final class Handlers {
     // CIM-10 в два шага (проблемы → коды); null — CIM-10 не загружена или коды выбирает LLM
     private final SuggestingPipeline cim10Suggestions;
     private final CorrectionLog corrections;
+    // названия категорий по номенклатуре (CIM-10: S00 → …), заголовки групп кодов; может не быть
+    private final Map<Nomenclature, Map<String, String>> categories;
 
     public Handlers(Map<Nomenclature, MatchingPipeline> pipelines, Map<Nomenclature, Integer> entries,
-                    CorrectionLog corrections) {
+                    Map<Nomenclature, Map<String, String>> categories, CorrectionLog corrections) {
         this.pipelines = new EnumMap<>(pipelines);
         this.entries = new EnumMap<>(entries);
+        this.categories = Map.copyOf(categories);
         this.cim10Suggestions = pipelines.get(Nomenclature.CIM10) instanceof SuggestingPipeline s ? s : null;
         this.corrections = corrections;
     }
@@ -76,7 +79,7 @@ public final class Handlers {
         if (found.isEmpty()) {
             throw new NotFoundResponse("No matching " + nomenclature + " code found");
         }
-        MatchResponse response = MatchResponse.from(nomenclature, found);
+        MatchResponse response = MatchResponse.from(nomenclature, found, categories.getOrDefault(nomenclature, Map.of()));
         log.info("Matched {}: {}", nomenclature, response.codes());
         ctx.json(response);
     }
@@ -125,7 +128,7 @@ public final class Handlers {
         if (found.isEmpty()) {
             throw new NotFoundResponse("No matching CIM10 code found");
         }
-        ctx.json(MatchResponse.from(Nomenclature.CIM10, found));
+        ctx.json(MatchResponse.from(Nomenclature.CIM10, found, categories.getOrDefault(Nomenclature.CIM10, Map.of())));
     }
 
     private SuggestingPipeline requireSuggestions() {

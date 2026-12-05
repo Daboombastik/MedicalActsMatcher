@@ -28,6 +28,7 @@ class ClamlInclusionsTest {
                 <Rubric kind="exclusion"><Label>avec atteinte cérébrovasculaire<Reference>I60-I69</Reference></Label></Rubric>
               </Class>
               <Class code="I25" kind="category">
+                <Rubric kind="preferred"><Label>Cardiopathie ischémique chronique<Reference>I20-I25</Reference></Label></Rubric>
                 <Rubric kind="inclusion"><Label>terme général de la catégorie</Label></Rubric>
               </Class>
               <Class code="I25.1" kind="category">
@@ -65,6 +66,17 @@ class ClamlInclusionsTest {
         var inclusions = parse();
         assertEquals(inclusions.forCode("I251"), inclusions.forCode("I2510"), "I2510 → I25.1");
         assertEquals(List.of(), inclusions.forCode("I2580"), "I25.8 absent; I25 is too general to inherit");
+    }
+
+    @Test
+    void collectsThreeCharCategoryNamesOnly() throws Exception {
+        var categories = parse().categories();
+        assertEquals("Cardiopathie ischémique chronique", categories.get("I25"), "reference dropped");
+        assertEquals("Hypertension essentielle (primitive)", categories.get("I10"));
+        assertFalse(categories.containsKey("I251"), "subcategories are codes, not headers");
+        assertFalse(categories.containsKey("K769"));
+        assertEquals(2, categories.size());
+        assertEquals(List.of("terme général de la catégorie"), parse().forCode("I25"), "preferred is not a synonym");
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.medicaltools.common.vector.Vectors;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,8 +17,81 @@ public final class SqliteNomenclatureDbConnector
         extends SqliteDbConnector<NomenclatureEntry>
         implements NomenclatureDbConnector {
 
+    private static final String CREATE_CATEGORY = """
+            CREATE TABLE IF NOT EXISTS category (
+                nomenclature TEXT NOT NULL,
+                code TEXT NOT NULL,
+                name TEXT NOT NULL,
+                PRIMARY KEY (nomenclature, code)
+            )""";
+
     public SqliteNomenclatureDbConnector(String dbPath) {
         super(dbPath, NomenclatureTable.TABLE);
+    }
+
+    @Override
+    public void initSchema() {
+        super.initSchema();
+        try (Statement stmt = connection.createStatement()) {
+            stmt.execute(CREATE_CATEGORY);
+        } catch (SQLException e) {
+            throw error("initSchema(category)", e);
+        }
+    }
+
+    @Override
+    public void saveCategories(Nomenclature nomenclature, Map<String, String> names) {
+        try {
+            // таблица может быть не создана (база собрана раньше): до подготовки запросов, иначе "no such table"
+            try (Statement create = connection.createStatement()) {
+                create.execute(CREATE_CATEGORY);
+            }
+            connection.setAutoCommit(false);
+            try (PreparedStatement delete = connection.prepareStatement("DELETE FROM category WHERE nomenclature = ?");
+                 PreparedStatement insert = connection.prepareStatement(
+                         "INSERT INTO category (nomenclature, code, name) VALUES (?, ?, ?)")) {
+                delete.setString(1, nomenclature.name());
+                delete.executeUpdate();
+                for (var e : names.entrySet()) {
+                    insert.setString(1, nomenclature.name());
+                    insert.setString(2, e.getKey());
+                    insert.setString(3, e.getValue());
+                    insert.addBatch();
+                }
+                insert.executeBatch();
+                connection.commit();
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw error("saveCategories(" + nomenclature + ")", e);
+        }
+    }
+
+    @Override
+    public Map<String, String> findCategories(Nomenclature nomenclature) {
+        Map<String, String> names = new HashMap<>();
+        try (PreparedStatement exists = connection.prepareStatement(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'category'");
+             ResultSet table = exists.executeQuery()) {
+            // база собрана до появления категорий — веб работает, просто без заголовков
+            if (!table.next()) return names;
+        } catch (SQLException e) {
+            throw error("findCategories(" + nomenclature + ")", e);
+        }
+        try (PreparedStatement stmt = connection.prepareStatement(
+                "SELECT code, name FROM category WHERE nomenclature = ?")) {
+            stmt.setString(1, nomenclature.name());
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) names.put(rs.getString("code"), rs.getString("name"));
+            }
+        } catch (SQLException e) {
+            throw error("findCategories(" + nomenclature + ")", e);
+        }
+        return names;
     }
 
     @Override

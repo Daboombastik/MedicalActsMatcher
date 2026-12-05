@@ -112,4 +112,17 @@ class SqliteNomenclatureDbConnectorTest {
             assertTrue(db.findSynonymEmbeddings(CIM10).isEmpty(), "reimport drops stale synonym vectors");
         }
     }
+
+    @Test
+    void categoriesReplacedPerNomenclatureAndEmptyOnOldDatabase() {
+        String dbPath = dir.resolve("categories.db").toString();
+        try (SqliteNomenclatureDbConnector db = new SqliteNomenclatureDbConnector(dbPath)) {
+            assertEquals(java.util.Map.of(), db.findCategories(CIM10), "database built before categories existed");
+            db.saveCategories(CIM10, java.util.Map.of("S00", "Lésions superficielles de la tête", "I48", "Fibrillation"));
+            db.saveCategories(CIM10, java.util.Map.of("I48", "Fibrillation et flutter auriculaires"));
+            assertEquals(java.util.Map.of("I48", "Fibrillation et flutter auriculaires"), db.findCategories(CIM10),
+                    "saving replaces the previous names");
+            assertEquals(java.util.Map.of(), db.findCategories(CCAM));
+        }
+    }
 }

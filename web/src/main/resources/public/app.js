@@ -35,6 +35,7 @@ let focusedRow = null;   // строка, чьё поле сейчас прав�
 // и запишет в журнал); codes: null — идёт поиск, [] — ничего не нашлось
 let rows = [];
 const selected = new Map();   // код → название, в порядке выбора
+const categoryNames = {};     // "S00" → название категории; копится из ответов сервера
 
 // ---------- раскладка ----------
 
@@ -101,6 +102,7 @@ async function analyze(text) {
         }
         // proposed == problems: ничего не исправлено, в журнал писать нечего
         const search = await post('/api/cim10/search', {problems, proposed: problems}, signal);
+        Object.assign(categoryNames, search.data?.categories);
         const byProblem = new Map((search.data?.findings ?? []).map(f => [f.problem, f.codes]));
         rows.forEach(row => {
             row.codes = byProblem.get(row.problem) ?? [];
@@ -119,6 +121,7 @@ async function match(text, nomenclature) {
             notFoundEl.hidden = false;
             return;
         }
+        Object.assign(categoryNames, found.data.categories);
         showRows(nomenclature, found.data.findings.map(f => ({problem: f.problem, codes: f.codes})));
     });
 }
@@ -320,6 +323,7 @@ async function searchRow(row) {
         const found = await post('/api/cim10/search', {problems: [problem], proposed: [previous]},
             AbortSignal.timeout(TIMEOUT_MS));
         codes = found.data?.findings[0]?.codes ?? [];
+        Object.assign(categoryNames, found.data?.categories);
     } catch (e) {
         error = failureText(e);
     }
@@ -352,7 +356,11 @@ function renderCodes(row) {
         const visible = row.expanded ? row.codes : row.codes.slice(0, SHOWN_CODES);
         const list = document.createElement('ul');
         list.className = 'group-codes';
-        list.append(...groupByLetter(visible).map(renderCode));
+        for (const group of groupCodes(visible)) {
+            const header = categoryHeader(group);
+            if (header) list.append(header);
+            list.append(...group.items.map(renderCode));
+        }
         box.append(list);
         const hidden = row.codes.length - SHOWN_CODES;
         if (hidden > 0) {
@@ -397,16 +405,34 @@ function note(text, className = 'muted') {
     return p;
 }
 
-// коды с одной буквой (одна глава CIM-10) — рядом: группы по лучшему коду группы, внутри — по вероятности.
-// Сервер отдаёт коды по вероятности: S00.8, T90.0, S09.1 → S00.8, S09.1, T90.0
-function groupByLetter(codes) {
-    const groups = new Map();
+// коды с одной буквой (одна глава CIM-10) — рядом, а внутри буквы — по категориям (S00, S09…), чтобы над ними встал
+// заголовок категории. Порядок групп — по лучшему коду группы, внутри — по вероятности:
+// S00.8, T90.0, S09.1, S00.1 → [S00: S00.8, S00.1], [S09: S09.1], [T90: T90.0]
+function groupCodes(codes) {
+    const letters = new Map();
     for (const item of codes) {
         const letter = item.code.charAt(0);
-        if (!groups.has(letter)) groups.set(letter, []);
-        groups.get(letter).push(item);
+        const category = item.code.slice(0, 3);
+        if (!letters.has(letter)) letters.set(letter, new Map());
+        const categories = letters.get(letter);
+        if (!categories.has(category)) categories.set(category, []);
+        categories.get(category).push(item);
     }
-    return [...groups.values()].flat();
+    return [...letters.values()].flatMap(categories =>
+        [...categories].map(([category, items]) => ({category, items})));
+}
+
+// "S00 · Lésions traumatiques superficielles de la tête"; нет названия или код сам и есть категория (R51) — без заголовка
+function categoryHeader(group) {
+    const name = categoryNames[group.category];
+    if (!name || (group.items.length === 1 && group.items[0].code === group.category)) return null;
+    const li = document.createElement('li');
+    li.className = 'category';
+    const code = document.createElement('span');
+    code.className = 'category-code';
+    code.textContent = group.category;
+    li.append(code, ` · ${name}`);
+    return li;
 }
 
 // ---------- выбранные коды ----------

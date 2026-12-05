@@ -20,16 +20,23 @@ import java.util.Map;
 //     <Rubric kind="preferred"><Label>Hypertension essentielle (primitive)</Label></Rubric>
 //     <Rubric kind="inclusion"><Label>Hypertension (artérielle) (bénigne) …</Label></Rubric>
 // Это формулировки, которыми код называют в жизни, — хранятся как синонимы записи.
-// exclusion, note и т.п. не берём: они про другие коды
+// exclusion, note и т.п. не берём: они про другие коды. Ещё отсюда — названия трёхзначных категорий (categories)
 public final class ClamlInclusions {
 
     // код без точки (как в базе) → inclusion этого класса; есть и классы без inclusion (пустой список)
     private final Map<String, List<String>> byCode;
+    // трёхзначная категория (S00) → её название (preferred): заголовки групп кодов в вебе
+    private final Map<String, String> categories;
 
-    ClamlInclusions(Map<String, List<String>> byCode) {
+    ClamlInclusions(Map<String, List<String>> byCode, Map<String, String> categories) {
         Map<String, List<String>> copy = new HashMap<>();
         byCode.forEach((code, terms) -> copy.put(code, List.copyOf(terms)));
         this.byCode = Map.copyOf(copy);
+        this.categories = Map.copyOf(categories);
+    }
+
+    public Map<String, String> categories() {
+        return categories;
     }
 
     // inclusion для кода из LIBCIM10MULTI. Пятизначных расширений ATIH (C169+0, I2510) в ClaML обычно нет —
@@ -70,7 +77,9 @@ public final class ClamlInclusions {
 
         Map<String, List<String>> byCode = new HashMap<>();
         String code = null;            // текущий <Class kind="category">
+        Map<String, String> categories = new HashMap<>();
         boolean inInclusion = false;   // внутри <Rubric kind="inclusion">
+        boolean inCategoryName = false;  // внутри <Rubric kind="preferred"> трёхзначной категории
         int referenceDepth = 0;        // текст <Reference> (I10-I15 и т.п.) в термин не берём
         StringBuilder label = null;    // текст текущего <Label> внутри inclusion
 
@@ -83,9 +92,12 @@ public final class ClamlInclusions {
                                     ? Nomenclature.normalize(xml.getAttributeValue(null, "code")) : null;
                             if (code != null) byCode.putIfAbsent(code, new ArrayList<>());
                         }
-                        case "Rubric" -> inInclusion = code != null
-                                && "inclusion".equals(xml.getAttributeValue(null, "kind"));
-                        case "Label" -> { if (inInclusion) label = new StringBuilder(); }
+                        case "Rubric" -> {
+                            String kind = xml.getAttributeValue(null, "kind");
+                            inInclusion = code != null && "inclusion".equals(kind);
+                            inCategoryName = code != null && code.length() == 3 && "preferred".equals(kind);
+                        }
+                        case "Label" -> { if (inInclusion || inCategoryName) label = new StringBuilder(); }
                         case "Reference" -> referenceDepth++;
                         case "Fragment" -> { if (label != null) label.append(' '); }
                         default -> { }
@@ -97,13 +109,20 @@ public final class ClamlInclusions {
                 case XMLStreamReader.END_ELEMENT -> {
                     switch (xml.getLocalName()) {
                         case "Class" -> code = null;
-                        case "Rubric" -> inInclusion = false;
+                        case "Rubric" -> {
+                            inInclusion = false;
+                            inCategoryName = false;
+                        }
                         case "Reference" -> referenceDepth--;
                         case "Label" -> {
                             if (label != null) {
                                 String term = label.toString().replaceAll("\\s+", " ").strip();
-                                List<String> terms = byCode.get(code);
-                                if (!term.isEmpty() && !terms.contains(term)) terms.add(term);
+                                if (inCategoryName) {
+                                    if (!term.isEmpty()) categories.putIfAbsent(code, term);
+                                } else {
+                                    List<String> terms = byCode.get(code);
+                                    if (!term.isEmpty() && !terms.contains(term)) terms.add(term);
+                                }
                                 label = null;
                             }
                         }
@@ -114,6 +133,6 @@ public final class ClamlInclusions {
             }
         }
         xml.close();
-        return new ClamlInclusions(byCode);
+        return new ClamlInclusions(byCode, categories);
     }
 }
