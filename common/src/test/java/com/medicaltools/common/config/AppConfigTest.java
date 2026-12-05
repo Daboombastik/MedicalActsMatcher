@@ -20,7 +20,7 @@ class AppConfigTest {
         assertEquals("ollama", cfg.llmProvider());
         assertEquals("ollama", cfg.embeddingProvider());
         assertEquals("http://localhost:11434", cfg.ollamaBaseUrl());
-        assertEquals("qwen3:4b-instruct-2507-q4_K_M", cfg.chatModel());
+        assertEquals("ministral-3:8b", cfg.chatModel());
         assertEquals("bge-m3", cfg.embedModel());
     }
 
@@ -46,7 +46,7 @@ class AppConfigTest {
     @Test
     void blankValueFallsBackToDefault() {
         AppConfig cfg = new AppConfig(Map.of("DB_FILE_PATH", "/tmp/db", "CHAT_MODEL", " "));
-        assertEquals("qwen3:4b-instruct-2507-q4_K_M", cfg.chatModel());
+        assertEquals("ministral-3:8b", cfg.chatModel());
     }
 
     @Test

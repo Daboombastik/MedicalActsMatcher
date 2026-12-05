@@ -29,8 +29,10 @@ public final class AppConfig {
     public String llmProvider()       { return provider("LLM_PROVIDER", "ollama"); }
     public String embeddingProvider() { return provider("EMBEDDING_PROVIDER", "ollama"); }
     public String ollamaBaseUrl()     { return orDefault("OLLAMA_BASE_URL", "http://localhost:11434"); }
+    // Mistral, французская: лучше переводит слова врача на язык классификации ("FA" → fibrillation atriale; qwen3 4B
+    // писала "AUCUN" или "fracture"), без опасных кандидатов на eval; цена — ~37 с на документ против ~10 у qwen3 4B.
     // phi4-mini плохо выполняла инструкции (описывала поражение вместо болезни, выдумывала диагнозы)
-    public String chatModel()         { return orDefault("CHAT_MODEL", "qwen3:4b-instruct-2507-q4_K_M"); }
+    public String chatModel()         { return orDefault("CHAT_MODEL", "ministral-3:8b"); }
     // многоязычная: nomic-embed-text искала во французском по совпадению слов, а не по смыслу.
     // Сменили модель — пересчитать все эмбеддинги (EmbedMain): запрос и база должны быть одной модели
     public String embedModel()        { return orDefault("EMBED_MODEL", "bge-m3"); }

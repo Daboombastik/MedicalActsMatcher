@@ -18,7 +18,7 @@ services:
       ollama:
         condition: service_healthy
     entrypoint: [ "/bin/sh", "-c" ]
-    command: [ "ollama pull ${EMBED_MODEL:-bge-m3} && ollama pull ${CHAT_MODEL:-qwen3:4b-instruct-2507-q4_K_M}" ]
+    command: [ "ollama pull ${EMBED_MODEL:-bge-m3} && ollama pull ${CHAT_MODEL:-ministral-3:8b}" ]
 
   app:
     build: .
@@ -26,7 +26,7 @@ services:
       - "7070:7070"
     environment:
       - OLLAMA_BASE_URL=http://ollama:11434
-      - CHAT_MODEL=${CHAT_MODEL:-qwen3:4b-instruct-2507-q4_K_M}
+      - CHAT_MODEL=${CHAT_MODEL:-ministral-3:8b}
       - EMBED_MODEL=${EMBED_MODEL:-bge-m3}
     depends_on:
       ollama-pull:
