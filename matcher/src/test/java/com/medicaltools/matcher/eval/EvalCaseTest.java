@@ -59,7 +59,7 @@ class EvalCaseTest {
         var b = sample().score(List.of("S065"), Set.of("S065"), 4000);
         String s = EvalMain.summary(List.of(a, b));
         assertTrue(s.contains("найдено:            1/6 (17%)"), s);
-        assertTrue(s.contains("не дошло до LLM:  4"), s);
+        assertTrue(s.contains("нет в кандидатах: 4"), s);
         assertTrue(s.contains("потеряно выбором: 1"), s);
         assertTrue(s.contains("1/3 кодов верные (33%), лишних 2"), s);
         assertTrue(s.contains("запрещённых кодов:  1"), s);

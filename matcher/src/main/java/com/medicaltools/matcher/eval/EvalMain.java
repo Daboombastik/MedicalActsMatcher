@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 // прогон размеченных документов через тот же пайплайн, что у web, и сводка:
-//   найдено / не дошло до LLM (фразу не выписали или поиск не нашёл код) / потеряно выбором (был, LLM не выбрала),
+//   найдено / нет среди кандидатов (фразу не выписали или поиск не нашёл код) / потеряно выбором (был, LLM не выбрала),
 //   лишние коды, запрещённые коды, время.
 // Формат папки — см. EvalCase. Аргумент — номенклатура (CIM10 по умолчанию); EVAL_VERBOSE=1 — не глушить вывод пайплайна
 public class EvalMain {
@@ -104,7 +104,7 @@ public class EvalMain {
             out.printf("   %-18s %s%n", f.problem() == null ? "ответ:" : f.problem() + ":",
                     codes(n, f.codes().stream().map(NomenclatureEntry::code).toList()));
         }
-        if (!r.notRetrieved().isEmpty()) out.println("   не дошёл до LLM:  " + groups(n, r.notRetrieved()));
+        if (!r.notRetrieved().isEmpty()) out.println("   нет в кандидатах: " + groups(n, r.notRetrieved()));
         if (!r.notChosen().isEmpty())    out.println("   потерян выбором:  " + groups(n, r.notChosen()));
         if (!r.extra().isEmpty())        out.println("   лишние:           " + codes(n, r.extra()));
         if (!r.forbiddenHits().isEmpty()) out.println("   ЗАПРЕЩЁННЫЕ:      " + codes(n, r.forbiddenHits()));
@@ -121,7 +121,7 @@ public class EvalMain {
         long seconds = results.stream().mapToLong(CaseResult::millis).sum() / 1000;
         return String.format(Locale.ROOT, """
                 найдено:            %d/%d (%s)
-                  не дошло до LLM:  %d
+                  нет в кандидатах: %d
                   потеряно выбором: %d
                 точность ответа:    %d/%d кодов верные (%s), лишних %d
                 запрещённых кодов:  %d

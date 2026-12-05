@@ -98,6 +98,27 @@ public final class Prompts {
         Aucune explication.
     """;
 
+    // переформулировка проблемы в терминологию классификации — только для поиска кандидатов (SuggestingPipeline),
+    // врач видит исходную фразу. bge-m3 на словах врача искала по созвучию: "coronaire moyenne" → otite moyenne,
+    // "hématome orbito-temporal" → гемоторакс. С текстом документа: без него "FA" становилась "insuffisance cardiaque".
+    // Два %s: текст документа, проблема
+    public static final String CIM10_REWRITE = """
+    Tu es un médecin expert en terminologie médicale.
+
+        Voici un texte médical :
+        <texte>
+        %s
+        </texte>
+
+        Problème : %s
+
+        Réécris ce problème avec le terme médical français standard, tel qu'il figurerait comme intitulé
+        dans une classification des maladies : nature de la maladie ou de la lésion, puis localisation.
+        Garde le même problème : n'ajoute rien, ne le rends pas plus grave, ne le remplace pas par une autre maladie.
+        Développe les abréviations.
+        Réponds avec une seule ligne, sans explication.
+    """;
+
     // то же для CCAM: модель выписывает выполненные акты короткими фразами, по каждой ищем кандидатов.
     // bge-m3 на всём тексте ставила нужный акт далеко за topK. Без "CCAM" и без конкретных примеров —
     // по тем же причинам, что и в CIM10_DIAGNOSES

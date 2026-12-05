@@ -62,7 +62,7 @@ public final class Pipelines {
                     new ExtractingRetriever(extractor, byEmbedding, topKPerItem(nomenclature)),
                     matcher, nomenclature.topK());
             case CIM10 -> choice == CodeChoice.DOCTOR
-                    ? new SuggestingPipeline(extractor, byEmbedding, SUGGESTIONS_PER_PROBLEM)
+                    ? new SuggestingPipeline(extractor, byEmbedding, SUGGESTIONS_PER_PROBLEM, llm, Prompts.CIM10_REWRITE)
                     : new PerItemPipeline(
                             extractor, byEmbedding, llm, Prompts.CIM10_ITEM, nomenclature, topKPerItem(nomenclature),
                             new SinglePassPipeline(byEmbedding, matcher, nomenclature.topK()));

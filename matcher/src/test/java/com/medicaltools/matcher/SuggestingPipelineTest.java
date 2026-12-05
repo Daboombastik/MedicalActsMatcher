@@ -1,5 +1,6 @@
 package com.medicaltools.matcher;
 
+import com.medicaltools.common.connectors.llm.LlmConnector;
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,29 @@ class SuggestingPipelineTest {
         assertEquals(List.of("Hématome orbito-temporal=S001,S008", "Douleur généralisée=R529", "Céphalée=S008,R51"),
                 groups(result), "perProblem candidates each; a code may repeat across problems; empty problems left out");
         assertEquals("extract cr", llm.lastPrompt, "the LLM is called only once, to extract problems");
+    }
+
+    @Test
+    void searchesByRewrittenProblemButShowsOriginal() {
+        var retriever = new ScriptedRetriever(Map.of(
+                "Contusion de la région orbitaire", List.of(e("S001")),
+                "FA", List.of(e("I489"))));
+        LlmConnector llm = prompt -> {
+            if (prompt.startsWith("extract")) return "Hématome orbitaire\nFA";
+            return prompt.endsWith("Hématome orbitaire") ? "Contusion de la région orbitaire\nexplication" : "AUCUN";
+        };
+
+        var result = new SuggestingPipeline(new ItemExtractor(llm, "extract %s"), retriever, 5, llm, "%s|%s").match("cr");
+
+        assertEquals(List.of("Hématome orbitaire=S001", "FA=I489"), groups(result),
+                "first line of the rewrite is the query; AUCUN keeps the original phrase; the doctor sees the original");
+        assertEquals(List.of("Contusion de la région orbitaire", "FA"), retriever.queries);
+    }
+
+    @Test
+    void emptyRewriteKeepsProblem() {
+        assertEquals("Diabète", SuggestingPipeline.parseRewrite("\n  \n", "Diabète"));
+        assertEquals("Diabète de type 2", SuggestingPipeline.parseRewrite("  Diabète de type 2  \n", "Diabète"));
     }
 
     @Test
