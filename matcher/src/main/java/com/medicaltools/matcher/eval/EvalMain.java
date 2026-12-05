@@ -11,6 +11,7 @@ import com.medicaltools.matcher.CodeChoice;
 import com.medicaltools.matcher.Finding;
 import com.medicaltools.matcher.MatchingPipeline;
 import com.medicaltools.matcher.Pipelines;
+import com.medicaltools.matcher.TermDictionary;
 import com.medicaltools.matcher.eval.EvalCase.CaseResult;
 
 import java.io.IOException;
@@ -51,7 +52,10 @@ public class EvalMain {
         CodeChoice choice = CodeChoice.parse(config.cim10CodeChoice());
         var recording = new RecordingRetriever(
                 Pipelines.retriever(nomenclature, choice, embedding, entries, synonymVectors));
-        MatchingPipeline pipeline = Pipelines.llm(nomenclature, choice, llm, recording);
+        // EVAL_DICTIONARY=0 — без словаря соответствий, чтобы сравнить
+        boolean withDictionary = !"0".equals(System.getenv("EVAL_DICTIONARY"));
+        TermDictionary dictionary = withDictionary ? TermDictionary.load(config.cim10DictionaryPath()) : TermDictionary.empty();
+        MatchingPipeline pipeline = Pipelines.llm(nomenclature, choice, llm, recording, dictionary);
 
         boolean verbose = "1".equals(System.getenv("EVAL_VERBOSE"));
         PrintStream out = System.out;
@@ -75,8 +79,9 @@ public class EvalMain {
         }
 
         out.println();
-        out.printf("%s, codes chosen by %s, model %s, embeddings %s, %d documents%n%n",
-                nomenclature, choice, config.chatModel(), config.embedModel(), results.size());
+        out.printf("%s, codes chosen by %s, model %s, embeddings %s, dictionary %s, %d documents%n%n",
+                nomenclature, choice, config.chatModel(), config.embedModel(),
+                withDictionary ? dictionary.size() + " rules" : "off", results.size());
         for (int i = 0; i < results.size(); i++) printCase(out, nomenclature, results.get(i), answers.get(i));
         printSummary(out, results);
     }

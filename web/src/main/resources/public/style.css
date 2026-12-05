@@ -52,8 +52,14 @@ label { display: block; margin-bottom: 6px; font-weight: 600; }
     gap: 24px;
     align-items: start;
 }
+/* CIM-10: три колонки — текст, проблемы, коды */
+.layout.three { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.2fr); }
+@media (max-width: 1100px) {
+    .layout.three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .layout.three .output { grid-column: 1 / -1; }
+}
 @media (max-width: 900px) {
-    .layout { grid-template-columns: minmax(0, 1fr); }
+    .layout, .layout.three { grid-template-columns: minmax(0, 1fr); }
 }
 /* справа одновременно виден один блок: подсказка, ошибка, «не найдено» или результат */
 .output .message, .output .result { margin-top: 0; }
@@ -94,7 +100,7 @@ button {
     cursor: pointer;
 }
 
-button[type="button"] { background: transparent; color: var(--accent); }
+button[type="button"]:not(.primary) { background: transparent; color: var(--accent); }
 button:disabled { opacity: 0.5; cursor: progress; }
 
 .status { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -144,6 +150,10 @@ button:disabled { opacity: 0.5; cursor: progress; }
 }
 
 .hint { margin: 0 0 16px; color: var(--muted); }
+.hint.small { margin: 8px 0 0; font-size: 0.9rem; }
+/* nomenclature + legend сверху у текста: поле проблем на той же высоте, что и поле текста */
+.problems-panel { padding-top: calc(1.5em + 6px + 1.5em + 16px); }
+@media (max-width: 900px) { .problems-panel { padding-top: 0; } }
 
 .selection {
     display: flex;

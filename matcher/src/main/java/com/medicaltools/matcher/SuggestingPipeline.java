@@ -3,56 +3,78 @@ package com.medicaltools.matcher;
 import com.medicaltools.common.model.NomenclatureEntry;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
-// LLM выписывает проблемы из текста, по каждой поиск даёт perProblem кандидатов — их и показываем врачу, выбирает он.
+// CIM-10, коды выбирает врач. Два шага, в вебе — две кнопки:
+//   problems(text)    — словарь к тексту, LLM выписывает проблемы, словарь к каждой строке. Медленно (LLM).
+//                       Строки — в терминах классификации: их видит и правит врач, по ним и ищем;
+//   search(problems)  — по каждой строке perProblem кандидатов. Без LLM, около секунды: врач поправил строку — сразу
+//                       новые коды.
 // Модель кодов не выбирает: она уверенно выбирала опасно неверные (см. CodeChoice).
-// Строка извлечения "проблема как в тексте | интитулé для поиска" (Prompts.CIM10_PROBLEMS): врач видит первую часть,
-// ищем по второй — по словам врача поиск промахивался. Без "|" ищем по самой строке.
-// Ничего не выписано — кандидаты по всему тексту, без привязки к проблеме
+// Строка извлечения "проблема как в тексте | термин классификации" (Prompts.CIM10_PROBLEMS): берём вторую часть —
+// по словам врача поиск промахивался. Без "|" — саму строку
 public class SuggestingPipeline implements MatchingPipeline {
 
     private final ItemExtractor extractor;
     private final CandidateRetriever retriever;
     private final int perProblem;
+    private final TermDictionary dictionary;
 
-    public SuggestingPipeline(ItemExtractor extractor, CandidateRetriever retriever, int perProblem) {
+    public SuggestingPipeline(ItemExtractor extractor, CandidateRetriever retriever, int perProblem,
+                              TermDictionary dictionary) {
         this.extractor = extractor;
         this.retriever = retriever;
         this.perProblem = perProblem;
+        this.dictionary = dictionary;
     }
 
-    // строка извлечения, разобранная на то, что видит врач, и то, по чему ищем
-    record Problem(String shown, String query) {
+    public SuggestingPipeline(ItemExtractor extractor, CandidateRetriever retriever, int perProblem) {
+        this(extractor, retriever, perProblem, TermDictionary.empty());
+    }
 
-        static Problem parse(String line) {
-            int bar = line.indexOf('|');
-            if (bar < 0) return new Problem(line.strip(), line.strip());
-            String shown = line.substring(0, bar).strip();
-            String query = line.substring(bar + 1).strip();
-            // qwen пишет "patient sous eliquis pour une FA | AUCUN": искать по слову AUCUN бессмысленно
-            if (query.toUpperCase(java.util.Locale.ROOT).startsWith("AUCUN")) query = "";
-            if (shown.isEmpty()) shown = query;
-            if (query.isEmpty()) query = shown;
-            return new Problem(shown, query);
+    // проблемы для поиска, без повторов; пусто — LLM ничего не нашла
+    public List<String> problems(String text) {
+        Set<String> problems = new LinkedHashSet<>();
+        for (String line : extractor.extract(dictionary.applyToText(text))) {
+            String problem = dictionary.applyToProblem(query(line));
+            if (!problem.isEmpty()) problems.add(problem);
         }
+        return List.copyOf(problems);
     }
 
+    // у каждой проблемы полный список: один код может подходить к двум проблемам, врачу так понятнее
+    public List<Finding> search(List<String> problems) {
+        List<Finding> findings = new ArrayList<>();
+        for (String problem : problems) {
+            if (problem.isBlank()) continue;
+            List<NomenclatureEntry> candidates = retriever.retrieve(problem.strip(), perProblem);
+            if (!candidates.isEmpty()) findings.add(new Finding(problem.strip(), candidates));
+        }
+        return findings;
+    }
+
+    // оба шага разом (API /api/match, EvalMain). Ничего не выписано — кандидаты по всему тексту, без привязки к проблеме
     @Override
     public List<Finding> match(String text) {
-        List<String> lines = extractor.extract(text);
-        if (lines.isEmpty()) {
+        List<String> problems = problems(text);
+        if (problems.isEmpty()) {
             List<NomenclatureEntry> candidates = retriever.retrieve(text, perProblem);
             return candidates.isEmpty() ? List.of() : List.of(new Finding(null, candidates));
         }
-        // у каждой проблемы полный список: один код может подходить к двум проблемам, врачу так понятнее
-        List<Finding> findings = new ArrayList<>();
-        for (String line : lines) {
-            Problem problem = Problem.parse(line);
-            if (problem.shown().isEmpty()) continue;
-            List<NomenclatureEntry> candidates = retriever.retrieve(problem.query(), perProblem);
-            if (!candidates.isEmpty()) findings.add(new Finding(problem.shown(), candidates));
-        }
-        return findings;
+        return search(problems);
+    }
+
+    // "hématome orbitaire | Contusion de la région péri-oculaire" → вторая часть; пустая или AUCUN — первая
+    static String query(String line) {
+        int bar = line.indexOf('|');
+        if (bar < 0) return line.strip();
+        String shown = line.substring(0, bar).strip();
+        String query = line.substring(bar + 1).strip();
+        // ministral/qwen пишут "patient sous eliquis pour une FA | AUCUN": искать по слову AUCUN бессмысленно
+        if (query.isEmpty() || query.toUpperCase(Locale.ROOT).startsWith("AUCUN")) return shown;
+        return query;
     }
 }

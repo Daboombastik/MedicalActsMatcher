@@ -38,28 +38,50 @@ class SuggestingPipelineTest {
     }
 
     @Test
-    void searchesBySecondPartButShowsFirst() {
+    void searchesAndShowsClassificationTerm() {
         var retriever = new ScriptedRetriever(Map.of(
-                "Contusion de la région périoculaire droite", List.of(e("S001")),
+                "Contusion de la région péri-oculaire", List.of(e("S001")),
                 "Douleur", List.of(e("R529"))));
-        var llm = new FakeLlmConnector("hématome orbitaire droit | Contusion de la région périoculaire droite\nDouleur");
+        var llm = new FakeLlmConnector("hématome orbitaire droit | Contusion de la région péri-oculaire\nDouleur");
 
         var result = new SuggestingPipeline(new ItemExtractor(llm, "%s"), retriever, 5).match("cr");
 
-        assertEquals(List.of("hématome orbitaire droit=S001", "Douleur=R529"), groups(result));
-        assertEquals(List.of("Contusion de la région périoculaire droite", "Douleur"), retriever.queries,
-                "query = part after |; a line without | is searched as is");
+        assertEquals(List.of("Contusion de la région péri-oculaire=S001", "Douleur=R529"), groups(result),
+                "part after | is both shown and searched; a line without | is used as is");
+    }
+
+    @Test
+    void appliesDictionaryToTextAndProblemsWithoutDuplicates() {
+        var dictionary = TermDictionary.parse(List.of(
+                "[texte]", "FA\tfibrillation auriculaire",
+                "[problèmes]", "fibrillation atriale\tfibrillation auriculaire"));
+        var llm = new FakeLlmConnector("FA | fibrillation atriale\nfibrillation auriculaire\nchute | AUCUN");
+        var pipeline = new SuggestingPipeline(new ItemExtractor(llm, "%s"), new ScriptedRetriever(Map.of()), 5,
+                dictionary);
+
+        assertEquals(List.of("Fibrillation auriculaire", "Chute"), pipeline.problems("sous eliquis pour une FA"));
+        assertEquals("sous eliquis pour une fibrillation auriculaire", llm.lastPrompt, "abbreviation expanded for the LLM");
+    }
+
+    @Test
+    void searchIsWithoutLlmAndSkipsBlankLines() {
+        var retriever = new ScriptedRetriever(Map.of("Céphalée", List.of(e("R51"))));
+        var llm = new FakeLlmConnector("never");
+        var findings = new SuggestingPipeline(new ItemExtractor(llm, "%s"), retriever, 5)
+                .search(List.of(" Céphalée ", "", "Inconnu"));
+
+        assertEquals(List.of("Céphalée=R51"), groups(findings));
+        assertNull(llm.lastPrompt);
     }
 
     @Test
     void parsesProblemLine() {
-        assertEquals(new SuggestingPipeline.Problem("FA", "Fibrillation atriale"),
-                SuggestingPipeline.Problem.parse(" FA |  Fibrillation atriale "));
-        assertEquals(new SuggestingPipeline.Problem("FA", "FA"), SuggestingPipeline.Problem.parse("FA |"));
-        assertEquals(new SuggestingPipeline.Problem("sous eliquis pour une FA", "sous eliquis pour une FA"),
-                SuggestingPipeline.Problem.parse("sous eliquis pour une FA | AUCUN"), "AUCUN is not a query");
-        assertEquals(new SuggestingPipeline.Problem("Fibrillation", "Fibrillation"),
-                SuggestingPipeline.Problem.parse("| Fibrillation"));
+        assertEquals("Fibrillation atriale", SuggestingPipeline.query(" FA |  Fibrillation atriale "));
+        assertEquals("FA", SuggestingPipeline.query("FA |"));
+        assertEquals("sous eliquis pour une FA", SuggestingPipeline.query("sous eliquis pour une FA | AUCUN"),
+                "AUCUN is not a query");
+        assertEquals("Fibrillation", SuggestingPipeline.query("| Fibrillation"));
+        assertEquals("Douleur", SuggestingPipeline.query(" Douleur "));
     }
 
     @Test

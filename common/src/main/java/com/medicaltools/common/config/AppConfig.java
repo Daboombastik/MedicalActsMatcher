@@ -61,6 +61,10 @@ public final class AppConfig {
     // ClaML CIM-10 FR (тот же архив ANS): inclusion → синонимы для поиска. Необязателен: без него CIM-10
     // импортируется только с libellés
     public Optional<String> cim10ClamlPath() { return optional("CIM10_CLAML_PATH"); }
+    // словарь "как пишет врач → как в CIM-10"; не задан — встроенный (matcher/src/main/resources/cim10/dictionnaire.tsv)
+    public Optional<String> cim10DictionaryPath() { return optional("CIM10_DICTIONARY_PATH"); }
+    // журнал правок врача в списке проблем (web, CorrectionLog): из него пополняют словарь вручную
+    public String cim10CorrectionsPath() { return orDefault("CIM10_CORRECTIONS_PATH", "./corrections-cim10.tsv"); }
 
     public static String requireEnv(String name) {
         return require(System.getenv(), name);

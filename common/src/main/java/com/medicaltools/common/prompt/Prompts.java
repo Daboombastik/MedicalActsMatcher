@@ -121,6 +121,7 @@ public final class Prompts {
         L'intitulé désigne le même problème avec le terme d'une classification des maladies :
         nature de la maladie ou de la lésion, puis localisation, abréviations développées selon le contexte,
         sans l'aggraver ni le remplacer par une autre maladie.
+        L'intitulé est court, quelques mots, sans parenthèses, sans commentaire ni degré de gravité supposé.
         Une ligne par problème, sans code. Si aucun problème n'est écrit, réponds AUCUN.
         Aucune explication.
     """;

@@ -32,7 +32,7 @@ public class Main {
 
         MatchingPipeline pipeline = Pipelines.llm(
                 target, CodeChoice.parse(config.cim10CodeChoice()), Providers.llm(config), Providers.embedding(config),
-                nomenclature, synonymVectors);
+                nomenclature, synonymVectors, TermDictionary.load(config.cim10DictionaryPath()));
 //        альтернатива без LLM/эмбеддингов:
 //        new SinglePassPipeline(new TokenOverlapRetriever(nomenclature), new TokenOverlapMatcher(), target.topK());
 

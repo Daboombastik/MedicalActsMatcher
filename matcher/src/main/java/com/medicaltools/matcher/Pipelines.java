@@ -47,15 +47,17 @@ public final class Pipelines {
                 : new EmbeddingRetriever(embedding, entries, synonymVectors, SYNONYM_TOP_K);
     }
 
+    // dictionary — словарь "как пишет врач → как в CIM-10" для режима врача (TermDictionary)
     public static MatchingPipeline llm(Nomenclature nomenclature, CodeChoice choice, LlmConnector llm,
                                        EmbeddingConnector embedding, List<NomenclatureEntry> entries,
-                                       Map<String, List<float[]>> synonymVectors) {
-        return llm(nomenclature, choice, llm, retriever(nomenclature, choice, embedding, entries, synonymVectors));
+                                       Map<String, List<float[]>> synonymVectors, TermDictionary dictionary) {
+        return llm(nomenclature, choice, llm, retriever(nomenclature, choice, embedding, entries, synonymVectors),
+                dictionary);
     }
 
     // то же с готовым поиском (EvalMain оборачивает его, чтобы видеть кандидатов)
     public static MatchingPipeline llm(Nomenclature nomenclature, CodeChoice choice, LlmConnector llm,
-                                       CandidateRetriever byEmbedding) {
+                                       CandidateRetriever byEmbedding, TermDictionary dictionary) {
         ItemExtractor extractor = new ItemExtractor(llm, Prompts.extractionFor(nomenclature));
         ItemExtractor problemsForSearch = new ItemExtractor(llm, Prompts.CIM10_PROBLEMS);
         LlmMatcher matcher = new LlmMatcher(llm, nomenclature);
@@ -64,7 +66,7 @@ public final class Pipelines {
                     new ExtractingRetriever(extractor, byEmbedding, topKPerItem(nomenclature)),
                     matcher, nomenclature.topK());
             case CIM10 -> choice == CodeChoice.DOCTOR
-                    ? new SuggestingPipeline(problemsForSearch, byEmbedding, SUGGESTIONS_PER_PROBLEM)
+                    ? new SuggestingPipeline(problemsForSearch, byEmbedding, SUGGESTIONS_PER_PROBLEM, dictionary)
                     : new PerItemPipeline(
                             extractor, byEmbedding, llm, Prompts.CIM10_ITEM, nomenclature, topKPerItem(nomenclature),
                             new SinglePassPipeline(byEmbedding, matcher, nomenclature.topK()));

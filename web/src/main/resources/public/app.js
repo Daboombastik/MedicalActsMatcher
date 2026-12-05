@@ -16,11 +16,28 @@ const selectedEl = document.getElementById('selected-codes');
 const copyButton = document.getElementById('copy');
 const hintEl = document.getElementById('result-hint');
 const placeholderEl = document.getElementById('placeholder');
+const layoutEl = document.querySelector('.layout');
+const problemsPanel = document.getElementById('problems-panel');
+const problemsArea = document.getElementById('problems');
+const searchButton = document.getElementById('search');
 
 const NOMENCLATURE_LABELS = {CCAM: 'CCAM', CIM10: 'CIM-10'};
 
 let controller = null;   // AbortController текущего запроса
 let timer = null;        // setInterval секундомера
+let proposed = [];       // CIM-10: проблемы, как их предложила программа, — сервер сравнит с правкой врача
+
+// CIM-10 — в два шага, со средней колонкой проблем; CCAM — один шаг, колонки нет
+function isCim10() {
+    return form.elements.nomenclature.value === 'CIM10';
+}
+
+function updateLayout() {
+    problemsPanel.hidden = !isCim10();
+    layoutEl.classList.toggle('three', isCim10());
+}
+form.querySelectorAll('input[name=nomenclature]').forEach(r => r.addEventListener('change', updateLayout));
+updateLayout();   // браузер мог запомнить выбор CIM-10 после перезагрузки
 
 form.addEventListener('submit', async (event) => {
     event.preventDefault();   // иначе браузер перезагрузит страницу
@@ -29,44 +46,77 @@ form.addEventListener('submit', async (event) => {
         showError('Le texte est vide.');
         return;
     }
-    const nomenclature = form.elements.nomenclature.value;
-    await match(text, nomenclature);
-});
-
-// Ctrl+Enter / ⌘+Enter — отправка без мыши
-textArea.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-        form.requestSubmit();
+    if (isCim10()) {
+        await analyze(text);
+    } else {
+        await match(text, form.elements.nomenclature.value);
     }
 });
 
-cancelButton.addEventListener('click', () => controller?.abort('cancelled'));
+searchButton.addEventListener('click', () => searchCodes());
 
-async function match(text, nomenclature) {
+// Ctrl+Enter / ⌘+Enter в поле проблем — поиск кодов
+problemsArea.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        searchCodes();
+    }
+});
+
+function problemLines() {
+    return problemsArea.value.split('\n').map(l => l.trim()).filter(l => l);
+}
+
+// шаг 1: текст → проблемы (LLM, долго), затем сразу шаг 2
+async function analyze(text) {
+    const data = await call('/api/cim10/problems', {text}, 'Analyse…');
+    if (!data) return;
+    proposed = data.problems;
+    problemsArea.value = proposed.join('\n');
+    if (proposed.length === 0) {
+        notFoundEl.textContent = "Aucun problème trouvé dans le texte. Vous pouvez les écrire dans la colonne « Problèmes ».";
+        notFoundEl.hidden = false;
+        problemsArea.focus();
+        return;
+    }
+    await searchCodes();
+}
+
+// шаг 2: строки проблем → коды (без LLM, быстро). Врач поправил строки — нажимает ещё раз
+async function searchCodes() {
+    const problems = problemLines();
+    if (problems.length === 0) {
+        clearOutput();
+        showError('Aucun problème à rechercher : écrivez au moins une ligne.');
+        return;
+    }
+    const data = await call('/api/cim10/search', {problems, proposed}, 'Recherche…', 'CIM10');
+    // правка уже в журнале: при следующем поиске сравниваем с этим вариантом, а не пишем ту же пару снова
+    proposed = problems;
+    if (data) showResult(data);
+}
+
+// общий POST с секундомером, отменой и разбором ошибок; null — ошибка уже показана
+async function call(url, body, label, nomenclature) {
     clearOutput();
-    setLoading(true);
+    setLoading(true, label);
     controller = new AbortController();
     const timeout = setTimeout(() => controller.abort('timeout'), TIMEOUT_MS);
     try {
-        const res = await fetch('/api/match', {
+        const res = await fetch(url, {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({text, nomenclature}),   // \n, кавычки и пр. экранирует сам
+            body: JSON.stringify(body),
             signal: controller.signal,
         });
-
-        // fetch НЕ бросает исключение на 4xx/5xx — статус проверяем сами
-        if (res.ok) {
-            showResult(await res.json());
-        } else if (res.status === 404) {
-            // «не найдено» — не ошибка
+        if (res.ok) return await res.json();
+        if (res.status === 404 && nomenclature) {
             notFoundEl.textContent = `Aucun code ${NOMENCLATURE_LABELS[nomenclature]} correspondant trouvé.`;
             notFoundEl.hidden = false;
         } else {
             showError(await errorMessage(res));
         }
     } catch (e) {
-        // сюда попадаем только при сетевой ошибке или отмене
         if (controller.signal.aborted) {
             showError(controller.signal.reason === 'timeout'
                 ? `Pas de réponse après ${TIMEOUT_MS / 1000} s.`
@@ -79,6 +129,22 @@ async function match(text, nomenclature) {
         controller = null;
         setLoading(false);
     }
+    return null;
+}
+
+// Ctrl+Enter / ⌘+Enter — отправка без мыши
+textArea.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        form.requestSubmit();
+    }
+});
+
+cancelButton.addEventListener('click', () => controller?.abort('cancelled'));
+
+// CCAM (и старый способ для CIM-10): всё за один запрос
+async function match(text, nomenclature) {
+    const data = await call('/api/match', {text, nomenclature}, 'Recherche…', nomenclature);
+    if (data) showResult(data);
 }
 
 // ApiError.failure (ConnectorFailure на сервере) → текст для врача. Английский message остаётся для логов
@@ -197,14 +263,15 @@ function clearOutput() {
     resultEl.hidden = true;
 }
 
-function setLoading(loading) {
+function setLoading(loading, label = 'Recherche…') {
     submitButton.disabled = loading;   // защита от двойной отправки
+    searchButton.disabled = loading;
     cancelButton.hidden = !loading;
     clearInterval(timer);
     if (loading) {
         const started = Date.now();
         const tick = () => {
-            statusEl.textContent = `Recherche… ${Math.floor((Date.now() - started) / 1000)} s`;
+            statusEl.textContent = `${label} ${Math.floor((Date.now() - started) / 1000)} s`;
         };
         tick();
         timer = setInterval(tick, 1000);

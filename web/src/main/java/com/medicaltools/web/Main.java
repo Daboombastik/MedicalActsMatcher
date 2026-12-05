@@ -10,6 +10,8 @@ import com.medicaltools.common.providers.Providers;
 import com.medicaltools.matcher.CodeChoice;
 import com.medicaltools.matcher.MatchingPipeline;
 import com.medicaltools.matcher.Pipelines;
+import com.medicaltools.matcher.TermDictionary;
+import com.medicaltools.web.handlers.CorrectionLog;
 import com.medicaltools.web.handlers.ErrorHandlers;
 import com.medicaltools.web.handlers.Handlers;
 import io.javalin.Javalin;
@@ -21,6 +23,7 @@ import tools.jackson.databind.cfg.CoercionAction;
 import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.type.LogicalType;
 
+import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +53,9 @@ public class Main {
         // Эмбеддинги держим в памяти: CIM-10 на bge-m3 — около 40 тыс. × 1024 float, порядка 170 МБ
         CodeChoice choice = CodeChoice.parse(config.cim10CodeChoice());
         log.info("CIM-10 codes chosen by: {}", choice);
+        TermDictionary dictionary = TermDictionary.load(config.cim10DictionaryPath());
+        log.info("CIM-10 dictionary: {} rules from {}", dictionary.size(),
+                config.cim10DictionaryPath().orElse("built-in dictionnaire.tsv"));
         Map<Nomenclature, MatchingPipeline> pipelines = new EnumMap<>(Nomenclature.class);
         Map<Nomenclature, Integer> entries = new EnumMap<>(Nomenclature.class);
         try (NomenclatureDbConnector db = Providers.db(config)) {
@@ -64,14 +70,14 @@ public class Main {
                 Map<String, List<float[]>> synonymVectors = db.findSynonymEmbeddings(nomenclature);
                 log.info("{}: loaded {} entries with embeddings, {} with synonym embeddings",
                         nomenclature, loaded.size(), synonymVectors.size());
-                pipelines.put(nomenclature, Pipelines.llm(nomenclature, choice, llm, embedding, loaded, synonymVectors));
+                pipelines.put(nomenclature, Pipelines.llm(nomenclature, choice, llm, embedding, loaded, synonymVectors, dictionary));
             }
         }
         if (pipelines.isEmpty()) {
             throw new IllegalStateException("No nomenclature with embeddings in " + config.dbPath());
         }
 
-        var handlers = new Handlers(pipelines, entries);
+        var handlers = new Handlers(pipelines, entries, new CorrectionLog(Path.of(config.cim10CorrectionsPath())));
 
         Javalin.create(conf -> {
             conf.http.prefer405over404 = true;   // GET /api/match -> 405, а не 404
@@ -87,6 +93,8 @@ public class Main {
             ErrorHandlers.register(conf.routes);
             conf.routes.get("/api/health", handlers::healthCheck);
             conf.routes.post("/api/match", handlers::match);
+            conf.routes.post("/api/cim10/problems", handlers::problems);
+            conf.routes.post("/api/cim10/search", handlers::search);
             conf.concurrency.useVirtualThreads = true;
             conf.staticFiles.add("/public", Location.CLASSPATH);
         }).start(Integer.parseInt(config.serverPort()));

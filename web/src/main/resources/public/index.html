@@ -13,7 +13,7 @@
     <p class="hint">Collez le compte rendu — le service propose les codes correspondants :
         acte (CCAM) ou diagnostics (CIM-10).</p>
 
-    <!-- две колонки: слева текст, справа результат; на узком экране — друг под другом -->
+    <!-- колонки: текст | проблемы (только CIM-10, врач их правит) | коды; на узком экране — друг под другом -->
     <div class="layout">
     <form id="match-form" class="input">
         <fieldset class="nomenclature">
@@ -25,11 +25,21 @@
         <label for="text">Texte du compte rendu</label>
         <textarea id="text" name="text" required placeholder="EVOLUTION DANS LE SERVICE…"></textarea>
         <div class="actions">
-            <button type="submit" id="submit">Rechercher</button>
+            <button type="submit" id="submit">Analyser</button>
             <button type="button" id="cancel" hidden>Annuler</button>
             <span id="status" class="status" aria-live="polite"></span>
         </div>
     </form>
+
+    <!-- CIM-10: проблемы, выписанные программой в терминах de la classification; поиск кодов идёт по этим строкам -->
+    <div class="problems-panel" id="problems-panel" hidden>
+        <label for="problems">Problèmes (modifiables)</label>
+        <textarea id="problems" wrap="off" placeholder="Un problème par ligne.&#10;Ils apparaîtront ici après l'analyse ; vous pouvez aussi les écrire vous-même."></textarea>
+        <p class="hint small">Une ligne par problème. Corrigez, supprimez ou ajoutez des lignes, puis relancez la recherche : elle est immédiate.</p>
+        <div class="actions">
+            <button type="button" id="search" class="primary">Rechercher les codes</button>
+        </div>
+    </div>
 
     <div class="output">
     <!-- до первого запроса справа подсказка, потом блоки ответа: app.js показывает нужный -->

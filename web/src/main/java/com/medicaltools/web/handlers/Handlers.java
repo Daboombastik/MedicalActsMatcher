@@ -3,8 +3,11 @@ package com.medicaltools.web.handlers;
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.matcher.Finding;
 import com.medicaltools.matcher.MatchingPipeline;
+import com.medicaltools.matcher.SuggestingPipeline;
 import com.medicaltools.web.dto.MatchRequest;
 import com.medicaltools.web.dto.MatchResponse;
+import com.medicaltools.web.dto.ProblemsResponse;
+import com.medicaltools.web.dto.SearchRequest;
 import io.javalin.http.BadRequestResponse;
 import io.javalin.http.Context;
 import io.javalin.http.HttpResponseException;
@@ -30,12 +33,22 @@ public final class Handlers {
     static final int MAX_TEXT_LENGTH = 50_000;
 
     // пайплайны только для номенклатур, которые есть в базе; entries — сколько записей с эмбеддингами
+    // строк проблем в одном запросе поиска и длина строки: врач правит список руками, больше — явно не то
+    static final int MAX_PROBLEMS = 40;
+    static final int MAX_PROBLEM_LENGTH = 300;
+
     private final Map<Nomenclature, MatchingPipeline> pipelines;
     private final Map<Nomenclature, Integer> entries;
+    // CIM-10 в два шага (проблемы → коды); null — CIM-10 не загружена или коды выбирает LLM
+    private final SuggestingPipeline cim10Suggestions;
+    private final CorrectionLog corrections;
 
-    public Handlers(Map<Nomenclature, MatchingPipeline> pipelines, Map<Nomenclature, Integer> entries) {
+    public Handlers(Map<Nomenclature, MatchingPipeline> pipelines, Map<Nomenclature, Integer> entries,
+                    CorrectionLog corrections) {
         this.pipelines = new EnumMap<>(pipelines);
         this.entries = new EnumMap<>(entries);
+        this.cim10Suggestions = pipelines.get(Nomenclature.CIM10) instanceof SuggestingPipeline s ? s : null;
+        this.corrections = corrections;
     }
 
     // {"status":"ok","entries":{"CCAM":8261,"CIM10":40419}}
@@ -65,6 +78,56 @@ public final class Handlers {
         MatchResponse response = MatchResponse.from(nomenclature, found);
         log.info("Matched {}: {}", nomenclature, response.codes());
         ctx.json(response);
+    }
+
+    // шаг 1 CIM-10: {"text": "..."} → {"problems": [...]}. Медленно (LLM). Пустой список — не ошибка:
+    // врач может дописать проблемы сам
+    public void problems(Context ctx) {
+        SuggestingPipeline pipeline = requireSuggestions();
+        Request request = readRequest(ctx);
+        log.info("Extracting CIM10 problems from {} chars", request.text().length());
+        log.debug("Text: {}", request.text());
+        List<String> problems = pipeline.problems(request.text());
+        log.info("Extracted {} problem(s)", problems.size());
+        ctx.json(new ProblemsResponse(problems));
+    }
+
+    // шаг 2 CIM-10: {"problems": [...], "proposed": [...]} → MatchResponse. Без LLM, быстро.
+    // Отличия problems от proposed (правки врача) — в журнал, для пополнения словаря
+    public void search(Context ctx) {
+        SuggestingPipeline pipeline = requireSuggestions();
+        if (!(ctx.contentType() == null ? "" : ctx.contentType().toLowerCase()).startsWith("application/json")) {
+            throw new HttpResponseException(HttpStatus.UNSUPPORTED_MEDIA_TYPE.getCode(),
+                    "Content-Type must be application/json");
+        }
+        SearchRequest request = parseJson(ctx, SearchRequest.class, EXPECTED_SEARCH_BODY);
+        List<String> problems = request.problems() == null ? List.of()
+                : request.problems().stream().filter(p -> p != null && !p.isBlank()).map(String::strip).toList();
+        if (problems.isEmpty()) {
+            throw new BadRequestResponse("Field 'problems' is missing or has no non-empty line");
+        }
+        if (problems.size() > MAX_PROBLEMS) {
+            throw new BadRequestResponse("Too many problems: " + problems.size() + ", max " + MAX_PROBLEMS);
+        }
+        if (problems.stream().anyMatch(p -> p.length() > MAX_PROBLEM_LENGTH)) {
+            throw new BadRequestResponse("A problem line is longer than " + MAX_PROBLEM_LENGTH + " chars");
+        }
+        if (request.proposed() != null) {
+            corrections.record(request.proposed().stream().filter(p -> p != null).toList(), problems);
+        }
+        List<Finding> found = pipeline.search(problems);
+        if (found.isEmpty()) {
+            throw new NotFoundResponse("No matching CIM10 code found");
+        }
+        ctx.json(MatchResponse.from(Nomenclature.CIM10, found));
+    }
+
+    private SuggestingPipeline requireSuggestions() {
+        if (cim10Suggestions == null) {
+            throw new HttpResponseException(HttpStatus.SERVICE_UNAVAILABLE.getCode(),
+                    "CIM10 suggestions are not available on this server (CIM10 not loaded or CIM10_CODE_CHOICE=llm)");
+        }
+        return cim10Suggestions;
     }
 
     // JSON: {"text": "...", "nomenclature": "CIM10"}; text/plain: тело — текст, номенклатура — ?nomenclature=CIM10.
@@ -113,17 +176,24 @@ public final class Handlers {
     private static final String EXPECTED_BODY =
             "Request body must be a JSON object: {\"text\": \"...\", \"nomenclature\": \"CCAM\" | \"CIM10\"}";
 
+    private static final String EXPECTED_SEARCH_BODY =
+            "Request body must be a JSON object: {\"problems\": [\"...\"], \"proposed\": [\"...\"]}";
+
     private static MatchRequest parseJson(Context ctx) {
-        MatchRequest request;
+        return parseJson(ctx, MatchRequest.class, EXPECTED_BODY);
+    }
+
+    private static <T> T parseJson(Context ctx, Class<T> type, String expectedBody) {
+        T request;
         try {
-            request = ctx.bodyAsClass(MatchRequest.class);
+            request = ctx.bodyAsClass(type);
         } catch (Exception e) {
             String jacksonMessage = describe(e);
             // не ошибка Jackson (например, тело "null" — Javalin сам отказывается вернуть null)
-            throw new BadRequestResponse(jacksonMessage == null ? EXPECTED_BODY : "Invalid JSON: " + jacksonMessage);
+            throw new BadRequestResponse(jacksonMessage == null ? expectedBody : "Invalid JSON: " + jacksonMessage);
         }
         if (request == null) {
-            throw new BadRequestResponse(EXPECTED_BODY);
+            throw new BadRequestResponse(expectedBody);
         }
         return request;
     }
