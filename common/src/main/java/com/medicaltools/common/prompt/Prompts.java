@@ -98,11 +98,11 @@ public final class Prompts {
         Aucune explication.
     """;
 
-    // переформулировка проблемы в терминологию классификации — только для поиска кандидатов (SuggestingPipeline),
-    // врач видит исходную фразу. bge-m3 на словах врача искала по созвучию: "coronaire moyenne" → otite moyenne,
-    // "hématome orbito-temporal" → гемоторакс. С текстом документа: без него "FA" становилась "insuffisance cardiaque".
-    // Два %s: текст документа, проблема
-    public static final String CIM10_REWRITE = """
+    // извлечение для режима "выбирает врач" (SuggestingPipeline): проблема как в тексте (её видит врач) и, через "|",
+    // её интитулé в терминах классификации — только для поиска. Один запрос вместо извлечения + переформулировки
+    // по проблеме. Зачем интитулé: bge-m3 на словах врача искала по созвучию ("coronaire moyenne" → otite moyenne).
+    // Один %s — текст документа
+    public static final String CIM10_PROBLEMS = """
     Tu es un médecin expert en terminologie médicale.
 
         Voici un texte médical :
@@ -110,13 +110,19 @@ public final class Prompts {
         %s
         </texte>
 
-        Problème : %s
+        Liste chaque problème de santé du patient écrit dans le texte : maladies, lésions, symptômes,
+        circonstances d'un traumatisme.
+        Un acte, une intervention, un examen ou un médicament n'est pas un problème : ne le liste pas ;
+        nomme seulement la maladie qu'il traite, si elle est écrite.
+        N'ajoute aucun problème absent du texte. N'inclus pas un diagnostic seulement suspecté, nié ou écarté.
 
-        Réécris ce problème avec le terme médical français standard, tel qu'il figurerait comme intitulé
-        dans une classification des maladies : nature de la maladie ou de la lésion, puis localisation.
-        Garde le même problème : n'ajoute rien, ne le rends pas plus grave, ne le remplace pas par une autre maladie.
-        Développe les abréviations.
-        Réponds avec une seule ligne, sans explication.
+        Pour chaque problème, écris une ligne au format :
+        problème tel qu'écrit dans le texte | intitulé médical standard de ce problème
+        L'intitulé désigne le même problème avec le terme d'une classification des maladies :
+        nature de la maladie ou de la lésion, puis localisation, abréviations développées selon le contexte,
+        sans l'aggraver ni le remplacer par une autre maladie.
+        Une ligne par problème, sans code. Si aucun problème n'est écrit, réponds AUCUN.
+        Aucune explication.
     """;
 
     // то же для CCAM: модель выписывает выполненные акты короткими фразами, по каждой ищем кандидатов.

@@ -1,6 +1,5 @@
 package com.medicaltools.matcher;
 
-import com.medicaltools.common.connectors.llm.LlmConnector;
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import org.junit.jupiter.api.Test;
@@ -39,26 +38,28 @@ class SuggestingPipelineTest {
     }
 
     @Test
-    void searchesByRewrittenProblemButShowsOriginal() {
+    void searchesBySecondPartButShowsFirst() {
         var retriever = new ScriptedRetriever(Map.of(
-                "Contusion de la région orbitaire", List.of(e("S001")),
-                "FA", List.of(e("I489"))));
-        LlmConnector llm = prompt -> {
-            if (prompt.startsWith("extract")) return "Hématome orbitaire\nFA";
-            return prompt.endsWith("Hématome orbitaire") ? "Contusion de la région orbitaire\nexplication" : "AUCUN";
-        };
+                "Contusion de la région périoculaire droite", List.of(e("S001")),
+                "Douleur", List.of(e("R529"))));
+        var llm = new FakeLlmConnector("hématome orbitaire droit | Contusion de la région périoculaire droite\nDouleur");
 
-        var result = new SuggestingPipeline(new ItemExtractor(llm, "extract %s"), retriever, 5, llm, "%s|%s").match("cr");
+        var result = new SuggestingPipeline(new ItemExtractor(llm, "%s"), retriever, 5).match("cr");
 
-        assertEquals(List.of("Hématome orbitaire=S001", "FA=I489"), groups(result),
-                "first line of the rewrite is the query; AUCUN keeps the original phrase; the doctor sees the original");
-        assertEquals(List.of("Contusion de la région orbitaire", "FA"), retriever.queries);
+        assertEquals(List.of("hématome orbitaire droit=S001", "Douleur=R529"), groups(result));
+        assertEquals(List.of("Contusion de la région périoculaire droite", "Douleur"), retriever.queries,
+                "query = part after |; a line without | is searched as is");
     }
 
     @Test
-    void emptyRewriteKeepsProblem() {
-        assertEquals("Diabète", SuggestingPipeline.parseRewrite("\n  \n", "Diabète"));
-        assertEquals("Diabète de type 2", SuggestingPipeline.parseRewrite("  Diabète de type 2  \n", "Diabète"));
+    void parsesProblemLine() {
+        assertEquals(new SuggestingPipeline.Problem("FA", "Fibrillation atriale"),
+                SuggestingPipeline.Problem.parse(" FA |  Fibrillation atriale "));
+        assertEquals(new SuggestingPipeline.Problem("FA", "FA"), SuggestingPipeline.Problem.parse("FA |"));
+        assertEquals(new SuggestingPipeline.Problem("sous eliquis pour une FA", "sous eliquis pour une FA"),
+                SuggestingPipeline.Problem.parse("sous eliquis pour une FA | AUCUN"), "AUCUN is not a query");
+        assertEquals(new SuggestingPipeline.Problem("Fibrillation", "Fibrillation"),
+                SuggestingPipeline.Problem.parse("| Fibrillation"));
     }
 
     @Test
