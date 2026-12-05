@@ -13,7 +13,8 @@
     <p class="hint">Collez le compte rendu — le service propose les codes correspondants :
         acte (CCAM) ou diagnostics (CIM-10).</p>
 
-    <!-- колонки: текст | проблемы (только CIM-10, врач их правит) | коды; на узком экране — друг под другом -->
+    <!-- слева текст, справа результат. CIM-10: справа строки «проблема (правится) → её коды»; на узком экране —
+         друг под другом -->
     <div class="layout">
     <form id="match-form" class="input">
         <fieldset class="nomenclature">
@@ -31,31 +32,24 @@
         </div>
     </form>
 
-    <!-- CIM-10: проблемы, выписанные программой в терминах de la classification; поиск кодов идёт по этим строкам -->
-    <div class="problems-panel" id="problems-panel" hidden>
-        <label for="problems">Problèmes (modifiables)</label>
-        <textarea id="problems" wrap="off" placeholder="Un problème par ligne.&#10;Ils apparaîtront ici après l'analyse ; vous pouvez aussi les écrire vous-même."></textarea>
-        <p class="hint small">Une ligne par problème. Corrigez, supprimez ou ajoutez des lignes, puis relancez la recherche : elle est immédiate.</p>
-        <div class="actions">
-            <button type="button" id="search" class="primary">Rechercher les codes</button>
-        </div>
-    </div>
-
     <div class="output">
     <!-- до первого запроса справа подсказка, потом блоки ответа: app.js показывает нужный -->
     <section id="placeholder" class="message neutral placeholder">Les codes proposés apparaîtront ici.</section>
     <section id="error" class="message error" role="alert" hidden></section>
     <section id="not-found" class="message neutral" hidden></section>
 
-    <!-- проблемы из текста и подходящие им коды (подсказки; диагноз выбирает врач) -->
     <section id="result" class="result" hidden>
-        <p id="result-hint" class="hint">Codes proposés pour chaque problème du texte. Cochez ceux qui conviennent : le choix vous appartient.</p>
-        <ol id="result-codes" class="codes"></ol>
+        <!-- выбранные коды всегда на виду: закреплены сверху при прокрутке -->
         <div class="selection">
-            <span>Codes sélectionnés :</span>
-            <output id="selected-codes">—</output>
+            <span class="selection-label">Codes sélectionnés</span>
+            <div id="selected-codes" class="chips"></div>
             <button type="button" id="copy" disabled>Copier</button>
         </div>
+        <p id="result-hint" class="hint">Corrigez un problème puis appuyez sur Entrée : ses codes sont recherchés à nouveau.
+            Cochez les codes qui conviennent — le choix vous appartient.</p>
+        <div id="rows-head" class="row rows-head"><span>Problème</span><span>Codes proposés</span></div>
+        <ol id="rows" class="rows"></ol>
+        <button type="button" id="add-problem" class="link">+ Ajouter un problème</button>
     </section>
     </div>
     </div>

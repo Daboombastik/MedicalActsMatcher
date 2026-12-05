@@ -45,21 +45,17 @@ h1 { margin: 0 0 4px; font-size: 1.6rem; }
 
 label { display: block; margin-bottom: 6px; font-weight: 600; }
 
-/* текст и результат рядом: врач сверяет коды с текстом, не прокручивая страницу */
+/* текст и результат рядом: врач сверяет коды с текстом, не прокручивая страницу.
+   CIM-10: справа строки «проблема → коды», им нужно больше места */
 .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 24px;
     align-items: start;
 }
-/* CIM-10: три колонки — текст, проблемы, коды */
-.layout.three { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.2fr); }
-@media (max-width: 1100px) {
-    .layout.three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .layout.three .output { grid-column: 1 / -1; }
-}
+.layout.cim10 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
 @media (max-width: 900px) {
-    .layout, .layout.three { grid-template-columns: minmax(0, 1fr); }
+    .layout, .layout.cim10 { grid-template-columns: minmax(0, 1fr); }
 }
 /* справа одновременно виден один блок: подсказка, ошибка, «не найдено» или результат */
 .output .message, .output .result { margin-top: 0; }
@@ -100,7 +96,7 @@ button {
     cursor: pointer;
 }
 
-button[type="button"]:not(.primary) { background: transparent; color: var(--accent); }
+button[type="button"] { background: transparent; color: var(--accent); }
 button:disabled { opacity: 0.5; cursor: progress; }
 
 .status { color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -130,41 +126,78 @@ button:disabled { opacity: 0.5; cursor: progress; }
 .nomenclature legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
 .nomenclature label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal; cursor: pointer; }
 
-.codes { margin: 0; padding: 0; list-style: none; }
-.codes > li + li { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
-
-/* группа = проблема из текста + подходящие ей коды; все коды равнозначны — выбирает врач */
-.problem { margin-bottom: 6px; font-weight: 600; }
-.group-codes { margin: 0; padding: 0; list-style: none; }
-.group-codes label { display: flex; align-items: baseline; gap: 12px; margin: 0; font-weight: normal; cursor: pointer; }
-.group-codes input[type=checkbox] { flex: 0 0 auto; transform: translateY(2px); }
-.group-codes li + li { margin-top: 4px; }
-
-.result .code {
-    flex: 0 0 auto;
-    min-width: 5.5em;
-    font-family: ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 1.3rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-}
-
-.hint { margin: 0 0 16px; color: var(--muted); }
-.hint.small { margin: 8px 0 0; font-size: 0.9rem; }
-/* nomenclature + legend сверху у текста: поле проблем на той же высоте, что и поле текста */
-.problems-panel { padding-top: calc(1.5em + 6px + 1.5em + 16px); }
-@media (max-width: 900px) { .problems-panel { padding-top: 0; } }
-
+/* выбранные коды: закреплены сверху результата, видны при прокрутке длинного списка */
 .selection {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    margin-top: 20px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
+    gap: 8px 10px;
+    margin: -20px -20px 16px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    border-radius: 8px 8px 0 0;
+    background: var(--result-bg);
 }
-.selection output { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 700; }
+.selection-label { font-weight: 600; }
+.chips { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 6px; }
+.chips .muted { margin: 0; }
+.chip {
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+button.chip { background: var(--accent); color: #fff; }
+
+/* строка = проблема (CIM-10: поле, которое врач правит) + её коды; CCAM — только коды */
+.rows { margin: 0; padding: 0; list-style: none; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.result.editable .row { grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); }
+.rows > .row + .row { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.rows-head { margin-bottom: 8px; color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; }
+@media (max-width: 1100px) {
+    .result.editable .row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .rows-head { display: none; }
+}
+
+.row-problem { display: flex; gap: 4px; align-items: flex-start; }
+.row-problem textarea {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 6px 8px;
+    overflow: hidden;
+    resize: none;
+    font-weight: 600;
+    line-height: 1.35;
+}
+button.remove { padding: 4px 8px; border-color: transparent; color: var(--muted); }
+button.remove:hover { color: var(--error-fg); }
+
+button.link { padding: 2px 0; border: 0; background: transparent; color: var(--accent); }
+button.link:hover { text-decoration: underline; }
+#add-problem { margin-top: 14px; }
+.more { margin-top: 4px; font-size: 0.9rem; }
+
+.muted { margin: 6px 0 0; color: var(--muted); }
+.error-text { margin: 6px 0 0; color: var(--error-fg); }
+
+.group-codes { margin: 0; padding: 0; list-style: none; }
+.group-codes label { display: flex; align-items: baseline; gap: 10px; margin: 0; font-weight: normal; cursor: pointer; }
+.group-codes input[type=checkbox] { flex: 0 0 auto; transform: translateY(1px); }
+.group-codes li + li { margin-top: 2px; }
+.group-codes .name { line-height: 1.35; }
+
+.result .code {
+    flex: 0 0 auto;
+    min-width: 4.6em;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 1rem;
+    font-weight: 700;
+}
 
 /* атрибут hidden должен побеждать display из классов выше */
 [hidden] { display: none !important; }

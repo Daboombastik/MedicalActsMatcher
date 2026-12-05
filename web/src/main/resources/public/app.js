@@ -2,6 +2,8 @@
 
 // LLM на CPU может думать долго, но не бесконечно
 const TIMEOUT_MS = 180_000;
+// сколько кодов проблемы видно сразу; остальные — по «+ N autres»
+const SHOWN_CODES = 4;
 
 const form = document.getElementById('match-form');
 const textArea = document.getElementById('text');
@@ -10,39 +12,46 @@ const cancelButton = document.getElementById('cancel');
 const statusEl = document.getElementById('status');
 const errorEl = document.getElementById('error');
 const notFoundEl = document.getElementById('not-found');
-const resultEl = document.getElementById('result');
-const codesEl = document.getElementById('result-codes');
-const selectedEl = document.getElementById('selected-codes');
-const copyButton = document.getElementById('copy');
-const hintEl = document.getElementById('result-hint');
 const placeholderEl = document.getElementById('placeholder');
 const layoutEl = document.querySelector('.layout');
-const problemsPanel = document.getElementById('problems-panel');
-const problemsArea = document.getElementById('problems');
-const searchButton = document.getElementById('search');
+const resultEl = document.getElementById('result');
+const hintEl = document.getElementById('result-hint');
+const rowsHeadEl = document.getElementById('rows-head');
+const rowsEl = document.getElementById('rows');
+const addButton = document.getElementById('add-problem');
+const chipsEl = document.getElementById('selected-codes');
+const copyButton = document.getElementById('copy');
 
 const NOMENCLATURE_LABELS = {CCAM: 'CCAM', CIM10: 'CIM-10'};
 
-let controller = null;   // AbortController текущего запроса
+let controller = null;   // AbortController анализа текста
 let timer = null;        // setInterval секундомера
-let proposed = [];       // CIM-10: проблемы, как их предложила программа, — сервер сравнит с правкой врача
+let current = null;      // номенклатура показанного результата
+// строки результата: {problem, searched, codes, expanded, error, el}.
+// problem — текст в поле; searched — по какому тексту искали в последний раз (сервер сравнит его с правкой врача
+// и запишет в журнал); codes: null — идёт поиск, [] — ничего не нашлось
+let rows = [];
+const selected = new Map();   // код → название, в порядке выбора
 
-// CIM-10 — в два шага, со средней колонкой проблем; CCAM — один шаг, колонки нет
+// ---------- раскладка ----------
+
 function isCim10() {
     return form.elements.nomenclature.value === 'CIM10';
 }
 
 function updateLayout() {
-    problemsPanel.hidden = !isCim10();
-    layoutEl.classList.toggle('three', isCim10());
+    layoutEl.classList.toggle('cim10', isCim10());
 }
 form.querySelectorAll('input[name=nomenclature]').forEach(r => r.addEventListener('change', updateLayout));
 updateLayout();   // браузер мог запомнить выбор CIM-10 после перезагрузки
+
+// ---------- анализ текста ----------
 
 form.addEventListener('submit', async (event) => {
     event.preventDefault();   // иначе браузер перезагрузит страницу
     const text = textArea.value.trim();
     if (!text) {
+        clearOutput();
         showError('Le texte est vide.');
         return;
     }
@@ -53,85 +62,6 @@ form.addEventListener('submit', async (event) => {
     }
 });
 
-searchButton.addEventListener('click', () => searchCodes());
-
-// Ctrl+Enter / ⌘+Enter в поле проблем — поиск кодов
-problemsArea.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-        event.preventDefault();
-        searchCodes();
-    }
-});
-
-function problemLines() {
-    return problemsArea.value.split('\n').map(l => l.trim()).filter(l => l);
-}
-
-// шаг 1: текст → проблемы (LLM, долго), затем сразу шаг 2
-async function analyze(text) {
-    const data = await call('/api/cim10/problems', {text}, 'Analyse…');
-    if (!data) return;
-    proposed = data.problems;
-    problemsArea.value = proposed.join('\n');
-    if (proposed.length === 0) {
-        notFoundEl.textContent = "Aucun problème trouvé dans le texte. Vous pouvez les écrire dans la colonne « Problèmes ».";
-        notFoundEl.hidden = false;
-        problemsArea.focus();
-        return;
-    }
-    await searchCodes();
-}
-
-// шаг 2: строки проблем → коды (без LLM, быстро). Врач поправил строки — нажимает ещё раз
-async function searchCodes() {
-    const problems = problemLines();
-    if (problems.length === 0) {
-        clearOutput();
-        showError('Aucun problème à rechercher : écrivez au moins une ligne.');
-        return;
-    }
-    const data = await call('/api/cim10/search', {problems, proposed}, 'Recherche…', 'CIM10');
-    // правка уже в журнале: при следующем поиске сравниваем с этим вариантом, а не пишем ту же пару снова
-    proposed = problems;
-    if (data) showResult(data);
-}
-
-// общий POST с секундомером, отменой и разбором ошибок; null — ошибка уже показана
-async function call(url, body, label, nomenclature) {
-    clearOutput();
-    setLoading(true, label);
-    controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort('timeout'), TIMEOUT_MS);
-    try {
-        const res = await fetch(url, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(body),
-            signal: controller.signal,
-        });
-        if (res.ok) return await res.json();
-        if (res.status === 404 && nomenclature) {
-            notFoundEl.textContent = `Aucun code ${NOMENCLATURE_LABELS[nomenclature]} correspondant trouvé.`;
-            notFoundEl.hidden = false;
-        } else {
-            showError(await errorMessage(res));
-        }
-    } catch (e) {
-        if (controller.signal.aborted) {
-            showError(controller.signal.reason === 'timeout'
-                ? `Pas de réponse après ${TIMEOUT_MS / 1000} s.`
-                : 'Requête annulée.');
-        } else {
-            showError('Le serveur ne répond pas. Est-il démarré ?');
-        }
-    } finally {
-        clearTimeout(timeout);
-        controller = null;
-        setLoading(false);
-    }
-    return null;
-}
-
 // Ctrl+Enter / ⌘+Enter — отправка без мыши
 textArea.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -141,10 +71,78 @@ textArea.addEventListener('keydown', (event) => {
 
 cancelButton.addEventListener('click', () => controller?.abort('cancelled'));
 
-// CCAM (и старый способ для CIM-10): всё за один запрос
+// CIM-10: текст → проблемы (LLM, долго) → коды всех проблем одним запросом (без LLM)
+async function analyze(text) {
+    await runMain('Analyse…', async signal => {
+        const found = await post('/api/cim10/problems', {text}, signal);
+        const problems = found.data.problems;
+        showRows('CIM10', problems.map(problem => ({problem, codes: null})));
+        if (problems.length === 0) {
+            notFoundEl.textContent = 'Aucun problème trouvé dans le texte. Ajoutez-les avec « + Ajouter un problème ».';
+            notFoundEl.hidden = false;
+            return;
+        }
+        // proposed == problems: ничего не исправлено, в журнал писать нечего
+        const search = await post('/api/cim10/search', {problems, proposed: problems}, signal);
+        const byProblem = new Map((search.data?.findings ?? []).map(f => [f.problem, f.codes]));
+        rows.forEach(row => {
+            row.codes = byProblem.get(row.problem) ?? [];
+            row.searched = row.problem;
+            renderCodes(row);
+        });
+    });
+}
+
+// CCAM: один запрос — один код, без строк проблем
 async function match(text, nomenclature) {
-    const data = await call('/api/match', {text, nomenclature}, 'Recherche…', nomenclature);
-    if (data) showResult(data);
+    await runMain('Recherche…', async signal => {
+        const found = await post('/api/match', {text, nomenclature}, signal);
+        if (!found.data) {
+            notFoundEl.textContent = `Aucun code ${NOMENCLATURE_LABELS[nomenclature]} correspondant trouvé.`;
+            notFoundEl.hidden = false;
+            return;
+        }
+        showRows(nomenclature, found.data.findings.map(f => ({problem: f.problem, codes: f.codes})));
+    });
+}
+
+// долгий запрос с секундомером, отменой и таймаутом; ошибки показывает сам
+async function runMain(label, task) {
+    clearOutput();
+    setLoading(true, label);
+    controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort('timeout'), TIMEOUT_MS);
+    try {
+        await task(controller.signal);
+    } catch (e) {
+        showError(failureText(e, controller.signal));
+    } finally {
+        clearTimeout(timeout);
+        controller = null;
+        setLoading(false);
+    }
+}
+
+// POST JSON → {data} или {data: null} при 404 («не найдено» — не ошибка); прочие ошибки — исключение с текстом для врача
+async function post(url, body, signal) {
+    const res = await fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body),   // \n, кавычки и пр. экранирует сам
+        signal,
+    });
+    // fetch НЕ бросает исключение на 4xx/5xx — статус проверяем сами
+    if (res.ok) return {data: await res.json()};
+    if (res.status === 404) return {data: null};
+    throw new Error(await errorMessage(res));
+}
+
+function failureText(error, signal) {
+    if (signal?.aborted) {
+        return signal.reason === 'timeout' ? `Pas de réponse après ${TIMEOUT_MS / 1000} s.` : 'Requête annulée.';
+    }
+    if (error instanceof TypeError) return 'Le serveur ne répond pas. Est-il démarré ?';   // сетевая ошибка fetch
+    return error.message;
 }
 
 // ApiError.failure (ConnectorFailure на сервере) → текст для врача. Английский message остаётся для логов
@@ -169,43 +167,164 @@ async function errorMessage(res) {
     }
 }
 
-// ответ {"nomenclature", "findings": [{"problem", "codes": [{"code","name"}]}], "codes"}:
-// проблема из текста и кандидаты к ней — выбирает врач, отмечая галочками. problem == null — без заголовка (CCAM).
-// Данные с сервера вставляем только через textContent, не innerHTML — защита от XSS
-function showResult(data) {
-    codesEl.replaceChildren(...data.findings.map(finding => {
-        const group = document.createElement('li');
-        if (finding.problem) {
-            const problem = document.createElement('div');
-            problem.className = 'problem';
-            problem.textContent = finding.problem;
-            group.append(problem);
-        }
-        const list = document.createElement('ul');
-        list.className = 'group-codes';
-        list.append(...groupByLetter(finding.codes).map(item => {
-            const li = document.createElement('li');
-            const label = document.createElement('label');
-            const box = document.createElement('input');
-            box.type = 'checkbox';
-            box.value = item.code;
-            box.addEventListener('change', () => syncCode(item.code, box.checked));
-            const code = document.createElement('span');
-            code.className = 'code';
-            code.textContent = item.code;
-            const name = document.createElement('span');
-            name.className = 'name';
-            name.textContent = item.name;
-            label.append(box, code, name);
-            li.append(label);
-            return li;
-        }));
-        group.append(list);
-        return group;
-    }));
-    hintEl.hidden = data.nomenclature !== 'CIM10';   // CCAM: один код, выбирать не из чего
+// ---------- строки «проблема → коды» ----------
+
+function showRows(nomenclature, items) {
+    current = nomenclature;
+    selected.clear();
+    rows = items.map(item => ({problem: item.problem, searched: null, codes: item.codes, expanded: false}));
+    const editable = nomenclature === 'CIM10';
+    hintEl.hidden = !editable;            // CCAM: один код, править и выбирать не из чего
+    rowsHeadEl.hidden = !editable;
+    addButton.hidden = !editable;
+    resultEl.classList.toggle('editable', editable);
+    rowsEl.replaceChildren(...rows.map(renderRow));
     updateSelection();
     resultEl.hidden = false;
+}
+
+function renderRow(row) {
+    const li = document.createElement('li');
+    li.className = 'row';
+    if (current === 'CIM10') {
+        li.append(renderEditor(row));
+    }
+    row.el = li;
+    renderCodes(row);
+    return li;
+}
+
+// поле проблемы: Enter или уход из поля — поиск кодов этой строки; Shift+Enter — перенос строки не нужен, запрещён
+function renderEditor(row) {
+    const editor = document.createElement('div');
+    editor.className = 'row-problem';
+    const input = document.createElement('textarea');
+    input.rows = 1;
+    input.value = row.problem;
+    input.setAttribute('aria-label', 'Problème');
+    input.placeholder = 'Nouveau problème…';
+    input.addEventListener('input', () => {
+        row.problem = input.value.replace(/\n/g, ' ');
+        autoGrow(input);
+    });
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            searchRow(row);
+        }
+    });
+    input.addEventListener('blur', () => searchRow(row));
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'remove';
+    remove.textContent = '✕';
+    remove.title = 'Supprimer ce problème';
+    remove.setAttribute('aria-label', 'Supprimer ce problème');
+    remove.addEventListener('click', () => {
+        rows = rows.filter(r => r !== row);
+        row.el.remove();
+    });
+    editor.append(input, remove);
+    requestAnimationFrame(() => autoGrow(input));   // высота известна только в DOM
+    return editor;
+}
+
+function autoGrow(input) {
+    input.style.height = 'auto';
+    input.style.height = `${input.scrollHeight}px`;
+}
+
+// поиск кодов одной строки (без LLM, секунды). Пока ищем, врач может править другие строки
+async function searchRow(row) {
+    const problem = row.problem.trim();
+    if (!problem || problem === row.searched) return;
+    const previous = row.searched ?? '';   // '' — строку дописал врач
+    row.searched = problem;
+    row.codes = null;
+    row.expanded = false;
+    row.error = null;
+    renderCodes(row);
+    let codes = [];
+    let error = null;
+    try {
+        const found = await post('/api/cim10/search', {problems: [problem], proposed: [previous]},
+            AbortSignal.timeout(TIMEOUT_MS));
+        codes = found.data?.findings[0]?.codes ?? [];
+    } catch (e) {
+        error = failureText(e);
+    }
+    if (row.searched !== problem) return;   // врач успел исправить строку ещё раз — этот ответ устарел
+    row.codes = codes;
+    row.error = error;
+    renderCodes(row);
+}
+
+addButton.addEventListener('click', () => {
+    const row = {problem: '', searched: null, codes: [], expanded: false};
+    rows.push(row);
+    rowsEl.append(renderRow(row));
+    notFoundEl.hidden = true;
+    row.el.querySelector('textarea').focus();
+});
+
+// коды строки: первые SHOWN_CODES по вероятности, остальные — по кнопке; внутри — коды одной буквы рядом.
+// Данные с сервера вставляем только через textContent, не innerHTML — защита от XSS
+function renderCodes(row) {
+    const box = document.createElement('div');
+    box.className = 'row-codes';
+    if (row.codes === null) {
+        box.append(note('Recherche…'));
+    } else if (row.error) {
+        box.append(note(row.error, 'error-text'));
+    } else if (row.codes.length === 0) {
+        if (row.searched) box.append(note('Aucun code trouvé. Reformulez le problème.'));
+    } else {
+        const visible = row.expanded ? row.codes : row.codes.slice(0, SHOWN_CODES);
+        const list = document.createElement('ul');
+        list.className = 'group-codes';
+        list.append(...groupByLetter(visible).map(renderCode));
+        box.append(list);
+        const hidden = row.codes.length - SHOWN_CODES;
+        if (hidden > 0) {
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'link more';
+            more.textContent = row.expanded ? 'Moins' : `+ ${hidden} autre${hidden > 1 ? 's' : ''}`;
+            more.addEventListener('click', () => {
+                row.expanded = !row.expanded;
+                renderCodes(row);
+            });
+            box.append(more);
+        }
+    }
+    const old = row.el.querySelector('.row-codes');
+    if (old) old.replaceWith(box); else row.el.append(box);
+}
+
+function renderCode(item) {
+    const li = document.createElement('li');
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.value = item.code;
+    box.checked = selected.has(item.code);
+    box.addEventListener('change', () => toggle(item, box.checked));
+    const code = document.createElement('span');
+    code.className = 'code';
+    code.textContent = item.code;
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = item.name;
+    label.append(box, code, name);
+    li.append(label);
+    return li;
+}
+
+function note(text, className = 'muted') {
+    const p = document.createElement('p');
+    p.className = className;
+    p.textContent = text;
+    return p;
 }
 
 // коды с одной буквой (одна глава CIM-10) — рядом: группы по лучшему коду группы, внутри — по вероятности.
@@ -220,36 +339,46 @@ function groupByLetter(codes) {
     return [...groups.values()].flat();
 }
 
-// один код может стоять у двух проблем: отмечаем/снимаем его везде сразу
-function syncCode(code, checked) {
-    codesEl.querySelectorAll('input[type=checkbox]').forEach(box => {
-        if (box.value === code) box.checked = checked;
+// ---------- выбранные коды ----------
+
+function toggle(item, checked) {
+    if (checked) selected.set(item.code, item.name); else selected.delete(item.code);
+    // один код может стоять у двух проблем: отмечаем/снимаем его везде сразу
+    rowsEl.querySelectorAll('input[type=checkbox]').forEach(box => {
+        box.checked = selected.has(box.value);
     });
     updateSelection();
 }
 
-// выбранные коды без повторов, в порядке списка
-function selectedCodes() {
-    const codes = [...codesEl.querySelectorAll('input[type=checkbox]:checked')].map(box => box.value);
-    return [...new Set(codes)];
-}
-
 function updateSelection() {
-    const codes = selectedCodes();
-    selectedEl.textContent = codes.length ? codes.join(', ') : '—';
-    copyButton.disabled = codes.length === 0;
+    if (selected.size === 0) {
+        chipsEl.replaceChildren(note('aucun'));
+    } else {
+        chipsEl.replaceChildren(...[...selected].map(([code, name]) => {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'chip';
+            chip.title = `${name} — cliquer pour retirer`;
+            chip.textContent = `${code} ✕`;
+            chip.addEventListener('click', () => toggle({code}, false));
+            return chip;
+        }));
+    }
+    copyButton.disabled = selected.size === 0;
 }
 
 copyButton.addEventListener('click', async () => {
     try {
-        await navigator.clipboard.writeText(selectedCodes().join(', '));
+        await navigator.clipboard.writeText([...selected.keys()].join(', '));
         copyButton.textContent = 'Copié';
         setTimeout(() => { copyButton.textContent = 'Copier'; }, 1500);
     } catch {
-        // буфер обмена недоступен (не https и не localhost) — строку можно выделить вручную
+        // буфер обмена недоступен (не https и не localhost)
         copyButton.textContent = 'Copie impossible';
     }
 });
+
+// ---------- состояние страницы ----------
 
 function showError(message) {
     errorEl.textContent = message;
@@ -265,7 +394,6 @@ function clearOutput() {
 
 function setLoading(loading, label = 'Recherche…') {
     submitButton.disabled = loading;   // защита от двойной отправки
-    searchButton.disabled = loading;
     cancelButton.hidden = !loading;
     clearInterval(timer);
     if (loading) {
