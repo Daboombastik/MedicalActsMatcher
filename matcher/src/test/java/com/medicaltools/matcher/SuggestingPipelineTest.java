@@ -60,6 +60,9 @@ class SuggestingPipelineTest {
                 dictionary);
 
         assertEquals(List.of("Fibrillation auriculaire", "Chute"), pipeline.problems("sous eliquis pour une FA"));
+        assertEquals(List.of(new SuggestingPipeline.Extracted("Fibrillation auriculaire", "FA"),
+                        new SuggestingPipeline.Extracted("Chute", "chute")),
+                pipeline.extract("sous eliquis pour une FA"), "a duplicate keeps the first source phrase");
         assertEquals("sous eliquis pour une fibrillation auriculaire", llm.lastPrompt, "abbreviation expanded for the LLM");
     }
 

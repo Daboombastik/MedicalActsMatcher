@@ -24,7 +24,11 @@
         </fieldset>
 
         <label for="text">Texte du compte rendu</label>
-        <textarea id="text" name="text" required placeholder="EVOLUTION DANS LE SERVICE…"></textarea>
+        <!-- подсветка фразы, из которой выписана проблема: textarea прозрачная, под ней подложка с <mark> -->
+        <div class="text-wrap">
+            <div id="text-backdrop" class="backdrop" aria-hidden="true"></div>
+            <textarea id="text" name="text" required placeholder="EVOLUTION DANS LE SERVICE…"></textarea>
+        </div>
         <div class="actions">
             <button type="submit" id="submit">Analyser</button>
             <button type="button" id="cancel" hidden>Annuler</button>

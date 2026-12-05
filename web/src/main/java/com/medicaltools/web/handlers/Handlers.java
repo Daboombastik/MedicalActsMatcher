@@ -3,6 +3,7 @@ package com.medicaltools.web.handlers;
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.matcher.Finding;
 import com.medicaltools.matcher.MatchingPipeline;
+import com.medicaltools.matcher.SourceLocator;
 import com.medicaltools.matcher.SuggestingPipeline;
 import com.medicaltools.web.dto.MatchRequest;
 import com.medicaltools.web.dto.MatchResponse;
@@ -80,15 +81,20 @@ public final class Handlers {
         ctx.json(response);
     }
 
-    // шаг 1 CIM-10: {"text": "..."} → {"problems": [...]}. Медленно (LLM). Пустой список — не ошибка:
+    // шаг 1 CIM-10: {"text": "..."} → {"problems": [{"problem", "source", "start", "end"}]}. Медленно (LLM). Пустой список — не ошибка:
     // врач может дописать проблемы сам
     public void problems(Context ctx) {
         SuggestingPipeline pipeline = requireSuggestions();
         Request request = readRequest(ctx);
         log.info("Extracting CIM10 problems from {} chars", request.text().length());
         log.debug("Text: {}", request.text());
-        List<String> problems = pipeline.problems(request.text());
-        log.info("Extracted {} problem(s)", problems.size());
+        List<ProblemsResponse.Item> problems = pipeline.extract(request.text()).stream()
+                .map(p -> SourceLocator.locate(request.text(), p.source())
+                        .map(span -> new ProblemsResponse.Item(p.problem(), p.source(), span.start(), span.end()))
+                        .orElseGet(() -> new ProblemsResponse.Item(p.problem(), p.source(), null, null)))
+                .toList();
+        log.info("Extracted {} problem(s), {} not found in the text", problems.size(),
+                problems.stream().filter(p -> p.start() == null).count());
         ctx.json(new ProblemsResponse(problems));
     }
 

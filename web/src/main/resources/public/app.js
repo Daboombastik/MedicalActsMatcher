@@ -7,6 +7,7 @@ const SHOWN_CODES = 4;
 
 const form = document.getElementById('match-form');
 const textArea = document.getElementById('text');
+const backdropEl = document.getElementById('text-backdrop');
 const submitButton = document.getElementById('submit');
 const cancelButton = document.getElementById('cancel');
 const statusEl = document.getElementById('status');
@@ -27,7 +28,9 @@ const NOMENCLATURE_LABELS = {CCAM: 'CCAM', CIM10: 'CIM-10'};
 let controller = null;   // AbortController анализа текста
 let timer = null;        // setInterval секундомера
 let current = null;      // номенклатура показанного результата
-// строки результата: {problem, searched, codes, expanded, error, el}.
+let analyzed = null;     // текст, к которому относятся позиции фраз (start/end); поменяли текст — подсветки нет
+let focusedRow = null;   // строка, чьё поле сейчас правят: её фраза подсвечена, пока мышь не над другой строкой
+// строки результата: {problem, source, start, end, searched, codes, expanded, error, el}.
 // problem — текст в поле; searched — по какому тексту искали в последний раз (сервер сравнит его с правкой врача
 // и запишет в журнал); codes: null — идёт поиск, [] — ничего не нашлось
 let rows = [];
@@ -71,12 +74,26 @@ textArea.addEventListener('keydown', (event) => {
 
 cancelButton.addEventListener('click', () => controller?.abort('cancelled'));
 
+textArea.addEventListener('scroll', () => { backdropEl.scrollTop = textArea.scrollTop; });
+textArea.addEventListener('input', () => highlight(null));   // позиции фраз относятся к старому тексту
+
 // CIM-10: текст → проблемы (LLM, долго) → коды всех проблем одним запросом (без LLM)
 async function analyze(text) {
+    // сервер считает позиции в тексте без начальных пробелов — сдвигаем к тексту в поле
+    const raw = textArea.value;
+    const base = raw.length - raw.trimStart().length;
     await runMain('Analyse…', async signal => {
         const found = await post('/api/cim10/problems', {text}, signal);
-        const problems = found.data.problems;
-        showRows('CIM10', problems.map(problem => ({problem, codes: null})));
+        analyzed = raw;
+        const items = found.data.problems;
+        showRows('CIM10', items.map(item => ({
+            problem: item.problem,
+            source: item.source,
+            start: item.start == null ? null : base + item.start,
+            end: item.end == null ? null : base + item.end,
+            codes: null,
+        })));
+        const problems = items.map(item => item.problem);
         if (problems.length === 0) {
             notFoundEl.textContent = 'Aucun problème trouvé dans le texte. Ajoutez-les avec « + Ajouter un problème ».';
             notFoundEl.hidden = false;
@@ -172,7 +189,9 @@ async function errorMessage(res) {
 function showRows(nomenclature, items) {
     current = nomenclature;
     selected.clear();
-    rows = items.map(item => ({problem: item.problem, searched: null, codes: item.codes, expanded: false}));
+    rows = items.map(item => ({...item, searched: null, expanded: false}));
+    focusedRow = null;
+    highlight(null);
     const editable = nomenclature === 'CIM10';
     hintEl.hidden = !editable;            // CCAM: один код, править и выбирать не из чего
     rowsHeadEl.hidden = !editable;
@@ -188,6 +207,8 @@ function renderRow(row) {
     li.className = 'row';
     if (current === 'CIM10') {
         li.append(renderEditor(row));
+        li.addEventListener('mouseenter', () => highlight(row));
+        li.addEventListener('mouseleave', () => highlight(focusedRow));
     }
     row.el = li;
     renderCodes(row);
@@ -198,6 +219,8 @@ function renderRow(row) {
 function renderEditor(row) {
     const editor = document.createElement('div');
     editor.className = 'row-problem';
+    const line = document.createElement('div');
+    line.className = 'row-edit';
     const input = document.createElement('textarea');
     input.rows = 1;
     input.value = row.problem;
@@ -213,7 +236,15 @@ function renderEditor(row) {
             searchRow(row);
         }
     });
-    input.addEventListener('blur', () => searchRow(row));
+    input.addEventListener('focus', () => {
+        focusedRow = row;
+        highlight(row);
+    });
+    input.addEventListener('blur', () => {
+        focusedRow = null;
+        highlight(null);
+        searchRow(row);
+    });
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'remove';
@@ -224,9 +255,48 @@ function renderEditor(row) {
         rows = rows.filter(r => r !== row);
         row.el.remove();
     });
-    editor.append(input, remove);
+    line.append(input, remove);
+    editor.append(line);
+    const source = renderSource(row);
+    if (source) editor.append(source);
     requestAnimationFrame(() => autoGrow(input));   // высота известна только в DOM
     return editor;
+}
+
+// под проблемой — фраза текста, из которой она выписана. Не нашлась в тексте — предупреждение:
+// модель могла проблему выдумать. Строки, дописанные врачом, — без фразы
+function renderSource(row) {
+    if (!row.source) return null;
+    const p = document.createElement('p');
+    if (row.start != null) {
+        p.className = 'source';
+        p.textContent = `« ${analyzed.slice(row.start, row.end)} »`;
+        p.title = 'Passez la souris sur la ligne pour voir la phrase dans le texte';
+    } else {
+        p.className = 'source missing';
+        p.textContent = `Introuvable dans le texte : « ${row.source} »`;
+        p.title = 'Le modèle a peut-être inventé ce problème : vérifiez-le';
+    }
+    return p;
+}
+
+// подсветка фразы строки в тексте; row == null или текст уже изменён — без подсветки.
+// Подложка повторяет текст поля (тот же шрифт и переносы), сам текст в ней прозрачный — видна только <mark>
+function highlight(row) {
+    if (!row || row.start == null || textArea.value !== analyzed) {
+        backdropEl.replaceChildren();
+        return;
+    }
+    const mark = document.createElement('mark');
+    mark.textContent = analyzed.slice(row.start, row.end);
+    // пробел в конце: у textarea последняя пустая строка тоже занимает высоту
+    backdropEl.replaceChildren(analyzed.slice(0, row.start), mark, analyzed.slice(row.end) + ' ');
+    // фраза за пределами видимой части поля — прокручиваем к ней
+    const top = mark.offsetTop;
+    if (top < textArea.scrollTop || top > textArea.scrollTop + textArea.clientHeight - mark.offsetHeight) {
+        textArea.scrollTop = Math.max(0, top - textArea.clientHeight / 3);
+    }
+    backdropEl.scrollTop = textArea.scrollTop;
 }
 
 function autoGrow(input) {
@@ -386,6 +456,7 @@ function showError(message) {
 }
 
 function clearOutput() {
+    highlight(null);
     placeholderEl.hidden = true;
     errorEl.hidden = true;
     notFoundEl.hidden = true;

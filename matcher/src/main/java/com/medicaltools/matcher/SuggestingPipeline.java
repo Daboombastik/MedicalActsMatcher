@@ -3,10 +3,10 @@ package com.medicaltools.matcher;
 import com.medicaltools.common.model.NomenclatureEntry;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 
 // CIM-10, коды выбирает врач. Два шага, в вебе — две кнопки:
 //   problems(text)    — словарь к тексту, LLM выписывает проблемы, словарь к каждой строке. Медленно (LLM).
@@ -35,14 +35,21 @@ public class SuggestingPipeline implements MatchingPipeline {
         this(extractor, retriever, perProblem, TermDictionary.empty());
     }
 
-    // проблемы для поиска, без повторов; пусто — LLM ничего не нашла
-    public List<String> problems(String text) {
-        Set<String> problems = new LinkedHashSet<>();
+    // проблема для поиска и фраза текста, из которой она выписана (левая часть "фраза | термин"; без "|" — вся строка)
+    public record Extracted(String problem, String source) {}
+
+    // проблемы без повторов (у повтора остаётся первая фраза); пусто — LLM ничего не нашла
+    public List<Extracted> extract(String text) {
+        Map<String, Extracted> problems = new LinkedHashMap<>();
         for (String line : extractor.extract(dictionary.applyToText(text))) {
             String problem = dictionary.applyToProblem(query(line));
-            if (!problem.isEmpty()) problems.add(problem);
+            if (!problem.isEmpty()) problems.putIfAbsent(problem, new Extracted(problem, source(line)));
         }
-        return List.copyOf(problems);
+        return List.copyOf(problems.values());
+    }
+
+    public List<String> problems(String text) {
+        return extract(text).stream().map(Extracted::problem).toList();
     }
 
     // у каждой проблемы полный список: один код может подходить к двум проблемам, врачу так понятнее
@@ -65,6 +72,12 @@ public class SuggestingPipeline implements MatchingPipeline {
             return candidates.isEmpty() ? List.of() : List.of(new Finding(null, candidates));
         }
         return search(problems);
+    }
+
+    // "hématome orbitaire | Contusion…" → "hématome orbitaire"
+    static String source(String line) {
+        int bar = line.indexOf('|');
+        return (bar < 0 ? line : line.substring(0, bar)).strip();
     }
 
     // "hématome orbitaire | Contusion de la région péri-oculaire" → вторая часть; пустая или AUCUN — первая
