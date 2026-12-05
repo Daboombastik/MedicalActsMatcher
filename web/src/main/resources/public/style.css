@@ -35,7 +35,7 @@ body {
 }
 
 main {
-    max-width: 800px;
+    max-width: 1400px;
     margin: 0 auto;
     padding: 32px 16px;
 }
@@ -45,9 +45,22 @@ h1 { margin: 0 0 4px; font-size: 1.6rem; }
 
 label { display: block; margin-bottom: 6px; font-weight: 600; }
 
+/* текст и результат рядом: врач сверяет коды с текстом, не прокручивая страницу */
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+}
+@media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+}
+/* справа одновременно виден один блок: подсказка, ошибка, «не найдено» или результат */
+.output .message, .output .result { margin-top: 0; }
+
 textarea {
     width: 100%;
-    min-height: 14em;
+    min-height: 60vh;
     padding: 10px 12px;
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -55,6 +68,11 @@ textarea {
     color: var(--fg);
     font: inherit;
     resize: vertical;
+}
+
+/* колонки друг под другом: высокое поле отодвинуло бы результат за экран */
+@media (max-width: 900px) {
+    textarea { min-height: 14em; }
 }
 
 textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -107,7 +125,7 @@ button:disabled { opacity: 0.5; cursor: progress; }
 .nomenclature label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal; cursor: pointer; }
 
 .codes { margin: 0; padding: 0; list-style: none; }
-.codes li + li { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.codes > li + li { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 
 /* группа = проблема из текста + подходящие ей коды; все коды равнозначны — выбирает врач */
 .problem { margin-bottom: 6px; font-weight: 600; }

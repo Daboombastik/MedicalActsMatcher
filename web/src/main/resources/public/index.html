@@ -13,7 +13,9 @@
     <p class="hint">Collez le compte rendu — le service propose les codes correspondants :
         acte (CCAM) ou diagnostics (CIM-10).</p>
 
-    <form id="match-form">
+    <!-- две колонки: слева текст, справа результат; на узком экране — друг под другом -->
+    <div class="layout">
+    <form id="match-form" class="input">
         <fieldset class="nomenclature">
             <legend>Nomenclature</legend>
             <label><input type="radio" name="nomenclature" value="CCAM" checked> CCAM — actes</label>
@@ -29,7 +31,9 @@
         </div>
     </form>
 
-    <!-- блоки ответа: по умолчанию скрыты, app.js показывает нужный -->
+    <div class="output">
+    <!-- до первого запроса справа подсказка, потом блоки ответа: app.js показывает нужный -->
+    <section id="placeholder" class="message neutral placeholder">Les codes proposés apparaîtront ici.</section>
     <section id="error" class="message error" role="alert" hidden></section>
     <section id="not-found" class="message neutral" hidden></section>
 
@@ -43,6 +47,8 @@
             <button type="button" id="copy" disabled>Copier</button>
         </div>
     </section>
+    </div>
+    </div>
 </main>
 </body>
 </html>

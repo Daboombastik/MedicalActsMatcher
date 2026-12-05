@@ -15,6 +15,7 @@ const codesEl = document.getElementById('result-codes');
 const selectedEl = document.getElementById('selected-codes');
 const copyButton = document.getElementById('copy');
 const hintEl = document.getElementById('result-hint');
+const placeholderEl = document.getElementById('placeholder');
 
 const NOMENCLATURE_LABELS = {CCAM: 'CCAM', CIM10: 'CIM-10'};
 
@@ -116,7 +117,7 @@ function showResult(data) {
         }
         const list = document.createElement('ul');
         list.className = 'group-codes';
-        list.append(...finding.codes.map(item => {
+        list.append(...groupByLetter(finding.codes).map(item => {
             const li = document.createElement('li');
             const label = document.createElement('label');
             const box = document.createElement('input');
@@ -139,6 +140,18 @@ function showResult(data) {
     hintEl.hidden = data.nomenclature !== 'CIM10';   // CCAM: один код, выбирать не из чего
     updateSelection();
     resultEl.hidden = false;
+}
+
+// коды с одной буквой (одна глава CIM-10) — рядом: группы по лучшему коду группы, внутри — по вероятности.
+// Сервер отдаёт коды по вероятности: S00.8, T90.0, S09.1 → S00.8, S09.1, T90.0
+function groupByLetter(codes) {
+    const groups = new Map();
+    for (const item of codes) {
+        const letter = item.code.charAt(0);
+        if (!groups.has(letter)) groups.set(letter, []);
+        groups.get(letter).push(item);
+    }
+    return [...groups.values()].flat();
 }
 
 // один код может стоять у двух проблем: отмечаем/снимаем его везде сразу
@@ -178,6 +191,7 @@ function showError(message) {
 }
 
 function clearOutput() {
+    placeholderEl.hidden = true;
     errorEl.hidden = true;
     notFoundEl.hidden = true;
     resultEl.hidden = true;
