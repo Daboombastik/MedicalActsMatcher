@@ -23,7 +23,8 @@ services:
   app:
     build: .
     ports:
-      - "7070:7070"
+      # только этот компьютер: текст пациента идёт по HTTP и без входа. Для доступа по сети — прокси с HTTPS и входом
+      - "127.0.0.1:7070:7070"
     volumes:
       - corrections:/app/data
     environment:

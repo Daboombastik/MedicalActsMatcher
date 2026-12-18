@@ -25,8 +25,9 @@ public final class LexicalIndex {
             "a", "au", "aux", "avec", "d", "de", "des", "du", "en", "et", "l", "la", "le", "les", "ou", "par",
             "pour", "sans", "sur", "un", "une", "dans", "autre", "autres", "precis", "precision", "precisee",
             "precises", "non", "sai",
-            // сторону CIM-10 почти не кодирует, а в названиях эти слова встречаются сотнями — только шум
-            "droit", "droite", "gauche", "bilate");
+            // сторону CIM-10 почти не кодирует, а в названиях эти слова встречаются сотнями — только шум.
+            // "bilatéral" остаётся: паховая грыжа K40 кодируется по-разному
+            "droit", "droite", "gauche");
 
     private final List<NomenclatureEntry> entries = new ArrayList<>();
     private final List<Integer> lengths = new ArrayList<>();        // длина документа в словах
@@ -66,7 +67,7 @@ public final class LexicalIndex {
                 .toList();
     }
 
-    // "Hématome orbito-temporal, droit" → [hemato, orbito, tempor, droit]
+    // "Hématome orbito-temporal, droit" → [hemato, orbito, tempor]
     static List<String> tokens(String text) {
         String plain = Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
         return Arrays.stream(plain.split("[^a-z0-9]+"))

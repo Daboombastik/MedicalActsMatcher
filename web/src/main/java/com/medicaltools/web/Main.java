@@ -98,6 +98,7 @@ public class Main {
             conf.routes.post("/api/match", handlers::match);
             conf.routes.post("/api/cim10/problems", handlers::problems);
             conf.routes.post("/api/cim10/search", handlers::search);
+            conf.routes.post("/api/cim10/removed", handlers::removed);
             conf.concurrency.useVirtualThreads = true;
             conf.staticFiles.add("/public", Location.CLASSPATH);
         }).start(Integer.parseInt(config.serverPort()));

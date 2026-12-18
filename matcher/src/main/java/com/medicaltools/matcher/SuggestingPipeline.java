@@ -18,6 +18,9 @@ import java.util.Map;
 // по словам врача поиск промахивался. Без "|" — саму строку
 public class SuggestingPipeline implements MatchingPipeline {
 
+    // длиннее — не название проблемы, а абзац модели: обрезаем, чтобы одна строка не сорвала поиск по остальным
+    public static final int MAX_PROBLEM_LENGTH = 300;
+
     private final ItemExtractor extractor;
     private final CandidateRetriever retriever;
     private final int perProblem;
@@ -47,6 +50,7 @@ public class SuggestingPipeline implements MatchingPipeline {
         Map<String, Extracted> problems = new LinkedHashMap<>();
         for (String line : lines.items()) {
             String problem = dictionary.applyToProblem(query(line));
+            if (problem.length() > MAX_PROBLEM_LENGTH) problem = problem.substring(0, MAX_PROBLEM_LENGTH).strip();
             if (!problem.isEmpty()) problems.putIfAbsent(problem, new Extracted(problem, source(line)));
         }
         return new Extraction(List.copyOf(problems.values()), lines.truncated());

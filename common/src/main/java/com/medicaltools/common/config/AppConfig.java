@@ -34,7 +34,8 @@ public final class AppConfig {
     // phi4-mini плохо выполняла инструкции (описывала поражение вместо болезни, выдумывала диагнозы)
     public String chatModel()         { return orDefault("CHAT_MODEL", "ministral-3:8b"); }
     // многоязычная: nomic-embed-text искала во французском по совпадению слов, а не по смыслу.
-    // Сменили модель — пересчитать все эмбеддинги (EmbedMain): запрос и база должны быть одной модели
+    // Сменили модель — ImportMain (стирает старые векторы), затем EmbedMain (считает только недостающие):
+    // запрос и база должны быть одной модели
     public String embedModel()        { return orDefault("EMBED_MODEL", "bge-m3"); }
     public String serverPort()        { return orDefault("SERVER_PORT", "7070"); }
     // кто выбирает коды CIM-10: doctor (кандидаты по каждой проблеме) или llm (модель выбирает сама), см. CodeChoice
@@ -66,15 +67,7 @@ public final class AppConfig {
     // журнал правок врача в списке проблем (web, CorrectionLog): из него пополняют словарь вручную
     public String cim10CorrectionsPath() { return orDefault("CIM10_CORRECTIONS_PATH", "./corrections-cim10.tsv"); }
 
-    public static String requireEnv(String name) {
-        return require(System.getenv(), name);
-    }
-
     private String require(String name) {
-        return require(env, name);
-    }
-
-    private static String require(Map<String, String> env, String name) {
         String value = env.get(name);
         if (value == null || value.isBlank()) {
             throw new IllegalStateException("Missing required environment variable: " + name);

@@ -41,12 +41,11 @@ public final class SqliteNomenclatureDbConnector
 
     @Override
     public void saveCategories(Nomenclature nomenclature, Map<String, String> names) {
-        try {
+        inTransaction("saveCategories(" + nomenclature + ")", () -> {
             // таблица может быть не создана (база собрана раньше): до подготовки запросов, иначе "no such table"
             try (Statement create = connection.createStatement()) {
                 create.execute(CREATE_CATEGORY);
             }
-            connection.setAutoCommit(false);
             try (PreparedStatement delete = connection.prepareStatement("DELETE FROM category WHERE nomenclature = ?");
                  PreparedStatement insert = connection.prepareStatement(
                          "INSERT INTO category (nomenclature, code, name) VALUES (?, ?, ?)")) {
@@ -59,16 +58,21 @@ public final class SqliteNomenclatureDbConnector
                     insert.addBatch();
                 }
                 insert.executeBatch();
-                connection.commit();
-            } catch (SQLException e) {
-                connection.rollback();
-                throw e;
-            } finally {
-                connection.setAutoCommit(true);
             }
-        } catch (SQLException e) {
-            throw error("saveCategories(" + nomenclature + ")", e);
-        }
+        });
+    }
+
+    @Override
+    public void replaceAll(Nomenclature nomenclature, List<NomenclatureEntry> entries) {
+        // пустой список — почти наверняка не тот файл: не стираем из-за него рабочую базу
+        if (entries.isEmpty()) throw new IllegalArgumentException(nomenclature + ": no entries, nothing replaced");
+        inTransaction("replaceAll(" + nomenclature + ")", () -> {
+            try (PreparedStatement delete = connection.prepareStatement("DELETE FROM nomenclature WHERE nomenclature = ?")) {
+                delete.setString(1, nomenclature.name());
+                delete.executeUpdate();
+            }
+            insertAll(entries);
+        });
     }
 
     @Override

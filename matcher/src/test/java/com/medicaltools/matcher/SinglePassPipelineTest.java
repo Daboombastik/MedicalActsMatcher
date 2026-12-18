@@ -5,6 +5,7 @@ import com.medicaltools.common.model.NomenclatureEntry;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,7 +31,7 @@ class SinglePassPipelineTest {
     @Test
     void skipsMatcherWhenNoCandidates() {
         var llm = new FakeLlmConnector("AAAA001");
-        var pipeline = new SinglePassPipeline(new TokenOverlapRetriever(List.of()), new LlmMatcher(llm, Nomenclature.CCAM), 5);
+        var pipeline = new SinglePassPipeline(new ScriptedRetriever(Map.of()), new LlmMatcher(llm, Nomenclature.CCAM), 5);
         assertEquals(List.of(), pipeline.match("texte"));
         assertNull(llm.lastPrompt);
     }

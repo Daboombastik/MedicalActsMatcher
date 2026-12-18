@@ -7,6 +7,9 @@ import java.util.List;
 import java.util.Map;
 
 public interface NomenclatureDbConnector extends DbConnector<NomenclatureEntry> {
+    // импорт новой версии: коды, которых в ней больше нет, удаляются. Эмбеддинги номенклатуры тоже — нужен EmbedMain
+    void replaceAll(Nomenclature nomenclature, List<NomenclatureEntry> entries);
+
     // все номенклатуры сразу: EmbedMain считает эмбеддинги для всего, что ещё не посчитано
     List<NomenclatureEntry> findWithoutEmbedding();
     List<NomenclatureEntry> findWithEmbedding(Nomenclature nomenclature);

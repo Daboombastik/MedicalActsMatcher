@@ -1,5 +1,6 @@
 package com.medicaltools.common.connectors.db.sqlite;
 
+import com.medicaltools.common.connectors.ConnectorException;
 import com.medicaltools.common.model.NomenclatureEntry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -43,6 +44,33 @@ class SqliteNomenclatureDbConnectorTest {
                     db.findWithoutEmbedding().stream().map(NomenclatureEntry::code).toList());
             assertNull(db.findAll().stream().filter(e -> e.code().equals("AAAA001")).findFirst()
                     .orElseThrow().embedding());
+        }
+    }
+
+    @Test
+    void replaceAllDropsObsoleteCodesOfThatNomenclatureOnly() {
+        try (SqliteNomenclatureDbConnector db = new SqliteNomenclatureDbConnector(dir.resolve("replace.db").toString())) {
+            db.initSchema();
+            db.saveAll(List.of(
+                    new NomenclatureEntry(CCAM, "AAAA001", "Acte supprimé", null),
+                    new NomenclatureEntry(CIM10, "I10", "Hypertension", null)));
+
+            db.replaceAll(CCAM, List.of(new NomenclatureEntry(CCAM, "BBBB002", "Acte deux", null)));
+            assertEquals(List.of("BBBB002", "I10"),
+                    db.findAll().stream().map(NomenclatureEntry::code).sorted().toList());
+
+            assertThrows(IllegalArgumentException.class, () -> db.replaceAll(CCAM, List.of()));
+            // name null нарушает NOT NULL: удаление откатывается вместе с вставкой
+            assertThrows(RuntimeException.class,
+                    () -> db.replaceAll(CCAM, List.of(new NomenclatureEntry(CCAM, "CCCC003", null, null))));
+            assertEquals(2, db.findAll().size(), "failed import keeps the old entries");
+        }
+    }
+
+    @Test
+    void missingTableIsReportedAsConnectorError() {
+        try (SqliteNomenclatureDbConnector db = new SqliteNomenclatureDbConnector(dir.resolve("empty.db").toString())) {
+            assertThrows(ConnectorException.class, () -> db.findWithEmbedding(CCAM));
         }
     }
 

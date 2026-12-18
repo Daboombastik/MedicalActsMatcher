@@ -52,7 +52,7 @@ public class ImportMain {
                 }
                 ClamlInclusions claml = nomenclature == Nomenclature.CIM10 ? loadClaml(config) : null;
                 List<NomenclatureEntry> entries = parserFor(nomenclature, claml).parse(path.get());
-                db.saveAll(entries);
+                db.replaceAll(nomenclature, entries);
                 if (claml != null) {
                     db.saveCategories(nomenclature, claml.categories());
                     System.out.println(nomenclature + ": " + claml.categories().size() + " category names");

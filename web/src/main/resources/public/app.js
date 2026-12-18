@@ -2,6 +2,9 @@
 
 // LLM на CPU может думать долго, но не бесконечно
 const TIMEOUT_MS = 180_000;
+// те же пределы, что на сервере (Handlers.MAX_TEXT_LENGTH, MAX_PROBLEM_LENGTH)
+const MAX_TEXT_LENGTH = 20_000;
+const MAX_PROBLEM_LENGTH = 300;
 // сколько кодов проблемы видно сразу; остальные — по «+ N autres»
 const SHOWN_CODES = 4;
 
@@ -54,10 +57,17 @@ updateLayout();   // браузер мог запомнить выбор CIM-10 
 
 form.addEventListener('submit', async (event) => {
     event.preventDefault();   // иначе браузер перезагрузит страницу
+    if (controller) return;   // Ctrl+Enter работает и при отключённой кнопке: второй анализ поверх первого не нужен
     const text = textArea.value.trim();
     if (!text) {
         clearOutput();
         showError('Le texte est vide.');
+        return;
+    }
+    if (text.length > MAX_TEXT_LENGTH) {
+        clearOutput();
+        showError(`Le texte est trop long : ${text.length} caractères, maximum ${MAX_TEXT_LENGTH}. `
+            + 'Analysez-le en plusieurs parties.');
         return;
     }
     if (isCim10()) {
@@ -162,6 +172,7 @@ async function post(url, body, signal) {
         signal,
     });
     // fetch НЕ бросает исключение на 4xx/5xx — статус проверяем сами
+    if (res.status === 204) return {data: null};
     if (res.ok) return {data: await res.json()};
     if (res.status === 404) return {data: null};
     throw new Error(await errorMessage(res));
@@ -236,6 +247,7 @@ function renderEditor(row) {
     line.className = 'row-edit';
     const input = document.createElement('textarea');
     input.rows = 1;
+    input.maxLength = MAX_PROBLEM_LENGTH;
     input.value = row.problem;
     input.setAttribute('aria-label', 'Problème');
     input.placeholder = 'Nouveau problème…';
@@ -267,6 +279,8 @@ function renderEditor(row) {
     remove.addEventListener('click', () => {
         rows = rows.filter(r => r !== row);
         row.el.remove();
+        // строку выписала модель (source), врач её отверг — в журнал правок; не записалось — врачу не мешаем
+        if (row.source && row.searched) post('/api/cim10/removed', {proposed: [row.searched]}).catch(() => {});
     });
     line.append(input, remove);
     editor.append(line);

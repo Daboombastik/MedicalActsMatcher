@@ -30,14 +30,15 @@ public final class Handlers {
 
     private static final Logger log = LoggerFactory.getLogger(Handlers.class);
 
-    // ~20 страниц текста; длиннее — почти наверняка не тот файл, а LLM на CPU будет думать минутами
-    static final int MAX_TEXT_LENGTH = 50_000;
+    // окно модели — 8192 токена (OllamaLlmConnector.CONTEXT_TOKENS) на промпт, текст и ответ; токен — около 3 знаков.
+    // Меняете — поменяйте и MAX_TEXT_LENGTH в app.js
+    static final int MAX_TEXT_LENGTH = 20_000;
 
-    // пайплайны только для номенклатур, которые есть в базе; entries — сколько записей с эмбеддингами
     // строк проблем в одном запросе поиска и длина строки: врач правит список руками, больше — явно не то
     static final int MAX_PROBLEMS = 40;
-    static final int MAX_PROBLEM_LENGTH = 300;
+    static final int MAX_PROBLEM_LENGTH = SuggestingPipeline.MAX_PROBLEM_LENGTH;
 
+    // пайплайны только для номенклатур, которые есть в базе; entries — сколько записей с эмбеддингами
     private final Map<Nomenclature, MatchingPipeline> pipelines;
     private final Map<Nomenclature, Integer> entries;
     // CIM-10 в два шага (проблемы → коды); null — CIM-10 не загружена или коды выбирает LLM
@@ -107,22 +108,8 @@ public final class Handlers {
     // Отличия problems от proposed (правки врача) — в журнал, для пополнения словаря
     public void search(Context ctx) {
         SuggestingPipeline pipeline = requireSuggestions();
-        if (!(ctx.contentType() == null ? "" : ctx.contentType().toLowerCase()).startsWith("application/json")) {
-            throw new HttpResponseException(HttpStatus.UNSUPPORTED_MEDIA_TYPE.getCode(),
-                    "Content-Type must be application/json");
-        }
-        SearchRequest request = parseJson(ctx, SearchRequest.class, EXPECTED_SEARCH_BODY);
-        List<String> problems = request.problems() == null ? List.of()
-                : request.problems().stream().filter(p -> p != null && !p.isBlank()).map(String::strip).toList();
-        if (problems.isEmpty()) {
-            throw new BadRequestResponse("Field 'problems' is missing or has no non-empty line");
-        }
-        if (problems.size() > MAX_PROBLEMS) {
-            throw new BadRequestResponse("Too many problems: " + problems.size() + ", max " + MAX_PROBLEMS);
-        }
-        if (problems.stream().anyMatch(p -> p.length() > MAX_PROBLEM_LENGTH)) {
-            throw new BadRequestResponse("A problem line is longer than " + MAX_PROBLEM_LENGTH + " chars");
-        }
+        SearchRequest request = readProblems(ctx);
+        List<String> problems = checked(request.problems(), "problems");
         if (request.proposed() != null) {
             corrections.record(request.proposed().stream().filter(p -> p != null).toList(), problems);
         }
@@ -131,6 +118,36 @@ public final class Handlers {
             throw new NotFoundResponse("No matching CIM10 code found");
         }
         ctx.json(MatchResponse.from(Nomenclature.CIM10, found, categories.getOrDefault(Nomenclature.CIM10, Map.of())));
+    }
+
+    // врач удалил строки, выписанные моделью: {"proposed": [...]} → в журнал ("предложено → пусто"), ответ 204
+    public void removed(Context ctx) {
+        corrections.record(checked(readProblems(ctx).proposed(), "proposed"), List.of());
+        ctx.status(HttpStatus.NO_CONTENT);
+    }
+
+    private static SearchRequest readProblems(Context ctx) {
+        if (!(ctx.contentType() == null ? "" : ctx.contentType().toLowerCase()).startsWith("application/json")) {
+            throw new HttpResponseException(HttpStatus.UNSUPPORTED_MEDIA_TYPE.getCode(),
+                    "Content-Type must be application/json");
+        }
+        return parseJson(ctx, SearchRequest.class, EXPECTED_SEARCH_BODY);
+    }
+
+    // строки без пустых; нет ни одной, слишком много или слишком длинные — 400
+    private static List<String> checked(List<String> lines, String field) {
+        List<String> problems = lines == null ? List.of()
+                : lines.stream().filter(p -> p != null && !p.isBlank()).map(String::strip).toList();
+        if (problems.isEmpty()) {
+            throw new BadRequestResponse("Field '" + field + "' is missing or has no non-empty line");
+        }
+        if (problems.size() > MAX_PROBLEMS) {
+            throw new BadRequestResponse("Too many problems: " + problems.size() + ", max " + MAX_PROBLEMS);
+        }
+        if (problems.stream().anyMatch(p -> p.length() > MAX_PROBLEM_LENGTH)) {
+            throw new BadRequestResponse("A problem line is longer than " + MAX_PROBLEM_LENGTH + " chars");
+        }
+        return problems;
     }
 
     private SuggestingPipeline requireSuggestions() {

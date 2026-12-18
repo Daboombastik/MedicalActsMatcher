@@ -78,6 +78,13 @@ class SuggestingPipelineTest {
     }
 
     @Test
+    void clipsParagraphInsteadOfProblem() {
+        var llm = new FakeLlmConnector("Douleur\n" + "x".repeat(1000));
+        var problems = new SuggestingPipeline(new ItemExtractor(llm, "%s"), new ScriptedRetriever(Map.of()), 5).problems("cr");
+        assertEquals(List.of(7, SuggestingPipeline.MAX_PROBLEM_LENGTH), problems.stream().map(String::length).toList());
+    }
+
+    @Test
     void parsesProblemLine() {
         assertEquals("Fibrillation atriale", SuggestingPipeline.query(" FA |  Fibrillation atriale "));
         assertEquals("FA", SuggestingPipeline.query("FA |"));
