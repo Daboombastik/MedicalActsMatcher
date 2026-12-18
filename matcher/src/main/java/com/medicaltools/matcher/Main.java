@@ -16,6 +16,8 @@ import java.util.Locale;
 public class Main {
 
     public static void main(String[] args) throws IOException {
+        // CLI для отладки: показываем выписанное и кандидатов. До создания первого логгера
+        System.setProperty("org.slf4j.simpleLogger.log.com.medicaltools.matcher", "debug");
         AppConfig config = AppConfig.fromEnv();
         // номенклатура — первый аргумент (CCAM по умолчанию): -Dexec.args=CIM10
         Nomenclature target = args.length > 0 ? Nomenclature.valueOf(args[0].toUpperCase(Locale.ROOT)) : Nomenclature.CCAM;

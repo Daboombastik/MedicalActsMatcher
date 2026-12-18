@@ -27,8 +27,12 @@ class ItemExtractorTest {
 
     @Test
     void capsNumberOfDiagnoses() {
-        String many = String.join("\n", java.util.stream.IntStream.range(0, 20).mapToObj(i -> "diag " + i).toList());
-        assertEquals(ItemExtractor.MAX_ITEMS, ItemExtractor.parseItems(many).size());
+        String many = String.join("\n", java.util.stream.IntStream.rangeClosed(0, ItemExtractor.MAX_ITEMS)
+                .mapToObj(i -> "diag " + i).toList());
+        var result = new ItemExtractor(new FakeLlmConnector(many), "%s").extractItems("texte");
+        assertEquals(ItemExtractor.MAX_ITEMS, result.items().size());
+        assertTrue(result.truncated(), "dropped lines are reported");
+        assertFalse(new ItemExtractor(new FakeLlmConnector("Diabète"), "%s").extractItems("texte").truncated());
     }
 
     @Test

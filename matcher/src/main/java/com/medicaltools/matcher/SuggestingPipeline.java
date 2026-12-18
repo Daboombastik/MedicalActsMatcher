@@ -39,17 +39,21 @@ public class SuggestingPipeline implements MatchingPipeline {
     public record Extracted(String problem, String source) {}
 
     // проблемы без повторов (у повтора остаётся первая фраза); пусто — LLM ничего не нашла
-    public List<Extracted> extract(String text) {
+    // truncated — список неполный, врача надо предупредить
+    public record Extraction(List<Extracted> problems, boolean truncated) {}
+
+    public Extraction extract(String text) {
+        ItemExtractor.Items lines = extractor.extractItems(dictionary.applyToText(text));
         Map<String, Extracted> problems = new LinkedHashMap<>();
-        for (String line : extractor.extract(dictionary.applyToText(text))) {
+        for (String line : lines.items()) {
             String problem = dictionary.applyToProblem(query(line));
             if (!problem.isEmpty()) problems.putIfAbsent(problem, new Extracted(problem, source(line)));
         }
-        return List.copyOf(problems.values());
+        return new Extraction(List.copyOf(problems.values()), lines.truncated());
     }
 
     public List<String> problems(String text) {
-        return extract(text).stream().map(Extracted::problem).toList();
+        return extract(text).problems().stream().map(Extracted::problem).toList();
     }
 
     // у каждой проблемы полный список: один код может подходить к двум проблемам, врачу так понятнее

@@ -14,10 +14,12 @@ RUN --mount=type=cache,target=/root/.m2 mvn -pl web -am clean package -DskipTest
 
 FROM eclipse-temurin:21-jre AS run
 WORKDIR /app
-RUN useradd -r app
+# /app принадлежит root: журналу правок врача нужна своя папка, доступная пользователю app (том — в docker-compose)
+RUN useradd -r app && mkdir data && chown app data
 COPY --from=build /app/web/target/web-*.jar app.jar
 COPY resources/acts/DB_FILE ./resources/acts/
 ENV DB_FILE_PATH=/app/resources/acts/DB_FILE
+ENV CIM10_CORRECTIONS_PATH=/app/data/corrections-cim10.tsv
 EXPOSE 7070
 
 USER app

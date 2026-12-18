@@ -4,6 +4,9 @@ import com.medicaltools.common.connectors.embedding.EmbeddingConnector;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.vector.Vectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +22,8 @@ import java.util.stream.Stream;
 // Синонимы отдельно, а не в одном векторе с названием: склеенный текст размывал вектор (I25.1 c 12-го места на 1126-е),
 // а отдельный вектор синонима "Hypertension (artérielle)" ставит I10 первым по "Hypertension artérielle" (по названию — 63-й)
 public class EmbeddingRetriever implements CandidateRetriever {
+
+    private static final Logger log = LoggerFactory.getLogger(EmbeddingRetriever.class);
 
     private final EmbeddingConnector embedding;
     private final List<NomenclatureEntry> nomenclature;
@@ -92,7 +97,7 @@ public class EmbeddingRetriever implements CandidateRetriever {
     private static void add(Map<String, NomenclatureEntry> result, Map.Entry<NomenclatureEntry, Double> scored,
                             String label) {
         NomenclatureEntry e = scored.getKey();
-        System.out.printf("  %s%.3f | %s | %s%n", label, scored.getValue(), e.code(), e.name());
+        log.debug("  {}{} | {} | {}", label, scored.getValue(), e.code(), e.name());
         result.put(e.code(), new NomenclatureEntry(e.nomenclature(), e.code(), e.name(), e.synonyms(), null));
     }
 

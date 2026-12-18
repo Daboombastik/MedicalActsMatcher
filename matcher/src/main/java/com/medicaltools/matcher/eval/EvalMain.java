@@ -15,7 +15,6 @@ import com.medicaltools.matcher.TermDictionary;
 import com.medicaltools.matcher.eval.EvalCase.CaseResult;
 
 import java.io.IOException;
-import java.io.OutputStream;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -31,10 +30,14 @@ import java.util.stream.Stream;
 // прогон размеченных документов через тот же пайплайн, что у web, и сводка:
 //   найдено / нет среди кандидатов (фразу не выписали или поиск не нашёл код) / потеряно выбором (был, LLM не выбрала),
 //   лишние коды, запрещённые коды, время.
-// Формат папки — см. EvalCase. Аргумент — номенклатура (CIM10 по умолчанию); EVAL_VERBOSE=1 — не глушить вывод пайплайна
+// Формат папки — см. EvalCase. Аргумент — номенклатура (CIM10 по умолчанию); EVAL_VERBOSE=1 — показать вывод пайплайна
 public class EvalMain {
 
     public static void main(String[] args) {
+        // EVAL_VERBOSE=1 — показать выписанное и кандидатов. До создания первого логгера
+        if ("1".equals(System.getenv("EVAL_VERBOSE"))) {
+            System.setProperty("org.slf4j.simpleLogger.log.com.medicaltools.matcher", "debug");
+        }
         AppConfig config = AppConfig.fromEnv();
         Nomenclature nomenclature = args.length > 0
                 ? Nomenclature.valueOf(args[0].toUpperCase(Locale.ROOT)) : Nomenclature.CIM10;
@@ -57,20 +60,13 @@ public class EvalMain {
         TermDictionary dictionary = withDictionary ? TermDictionary.load(config.cim10DictionaryPath()) : TermDictionary.empty();
         MatchingPipeline pipeline = Pipelines.llm(nomenclature, choice, llm, recording, dictionary);
 
-        boolean verbose = "1".equals(System.getenv("EVAL_VERBOSE"));
         PrintStream out = System.out;
         List<CaseResult> results = new ArrayList<>();
         List<List<Finding>> answers = new ArrayList<>();
         for (EvalCase c : cases) {
             out.printf("%s … ", c.name());
             long start = System.currentTimeMillis();
-            List<Finding> findings;
-            if (!verbose) System.setOut(new PrintStream(OutputStream.nullOutputStream()));
-            try {
-                findings = pipeline.match(c.text());
-            } finally {
-                System.setOut(out);
-            }
+            List<Finding> findings = pipeline.match(c.text());
             List<String> returned = Finding.allCodes(findings).stream().map(NomenclatureEntry::code).toList();
             CaseResult r = c.score(returned, recording.takeSeen(), System.currentTimeMillis() - start);
             results.add(r);

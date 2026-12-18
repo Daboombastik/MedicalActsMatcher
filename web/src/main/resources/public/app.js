@@ -13,6 +13,7 @@ const cancelButton = document.getElementById('cancel');
 const statusEl = document.getElementById('status');
 const errorEl = document.getElementById('error');
 const notFoundEl = document.getElementById('not-found');
+const truncatedEl = document.getElementById('truncated');
 const placeholderEl = document.getElementById('placeholder');
 const layoutEl = document.querySelector('.layout');
 const resultEl = document.getElementById('result');
@@ -94,21 +95,30 @@ async function analyze(text) {
             end: item.end == null ? null : base + item.end,
             codes: null,
         })));
+        truncatedEl.hidden = !found.data.truncated;
         const problems = items.map(item => item.problem);
         if (problems.length === 0) {
             notFoundEl.textContent = 'Aucun problème trouvé dans le texte. Ajoutez-les avec « + Ajouter un problème ».';
             notFoundEl.hidden = false;
             return;
         }
-        // proposed == problems: ничего не исправлено, в журнал писать нечего
-        const search = await post('/api/cim10/search', {problems, proposed: problems}, signal);
-        Object.assign(categoryNames, search.data?.categories);
-        const byProblem = new Map((search.data?.findings ?? []).map(f => [f.problem, f.codes]));
-        rows.forEach(row => {
-            row.codes = byProblem.get(row.problem) ?? [];
-            row.searched = row.problem;
+        // пока идёт общий поиск, врач может исправить строку: searchRow сменит searched, и общий ответ её не тронет
+        const sent = rows.map(row => ({row, problem: row.problem}));
+        sent.forEach(({row, problem}) => { row.searched = problem; });
+        const fill = update => sent.filter(({row, problem}) => row.searched === problem).forEach(({row, problem}) => {
+            update(row, problem);
             renderCodes(row);
         });
+        try {
+            // proposed == problems: ничего не исправлено, в журнал писать нечего
+            const search = await post('/api/cim10/search', {problems, proposed: problems}, signal);
+            Object.assign(categoryNames, search.data?.categories);
+            const byProblem = new Map((search.data?.findings ?? []).map(f => [f.problem, f.codes]));
+            fill((row, problem) => { row.codes = byProblem.get(problem) ?? []; });
+        } catch (e) {
+            fill(row => { row.codes = []; row.error = failureText(e, signal); });   // иначе «Recherche…» навсегда
+            throw e;
+        }
     });
 }
 
@@ -310,7 +320,7 @@ function autoGrow(input) {
 // поиск кодов одной строки (без LLM, секунды). Пока ищем, врач может править другие строки
 async function searchRow(row) {
     const problem = row.problem.trim();
-    if (!problem || problem === row.searched) return;
+    if (!problem || (problem === row.searched && !row.error)) return;   // после ошибки Enter ищет снова
     const previous = row.searched ?? '';   // '' — строку дописал врач
     row.searched = problem;
     row.codes = null;
@@ -486,6 +496,7 @@ function clearOutput() {
     placeholderEl.hidden = true;
     errorEl.hidden = true;
     notFoundEl.hidden = true;
+    truncatedEl.hidden = true;
     resultEl.hidden = true;
 }
 

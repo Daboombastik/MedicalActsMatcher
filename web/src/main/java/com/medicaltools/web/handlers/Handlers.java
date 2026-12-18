@@ -80,25 +80,27 @@ public final class Handlers {
             throw new NotFoundResponse("No matching " + nomenclature + " code found");
         }
         MatchResponse response = MatchResponse.from(nomenclature, found, categories.getOrDefault(nomenclature, Map.of()));
-        log.info("Matched {}: {}", nomenclature, response.codes());
+        log.info("Matched {}: {} code(s)", nomenclature, response.codes().size());
+        log.debug("Codes: {}", response.codes());   // коды — это диагнозы пациента
         ctx.json(response);
     }
 
-    // шаг 1 CIM-10: {"text": "..."} → {"problems": [{"problem", "source", "start", "end"}]}. Медленно (LLM). Пустой список — не ошибка:
+    // шаг 1 CIM-10: {"text": "..."} → {"problems": [{"problem", "source", "start", "end"}], "truncated"}. Медленно (LLM). Пустой список — не ошибка:
     // врач может дописать проблемы сам
     public void problems(Context ctx) {
         SuggestingPipeline pipeline = requireSuggestions();
         Request request = readRequest(ctx);
         log.info("Extracting CIM10 problems from {} chars", request.text().length());
         log.debug("Text: {}", request.text());
-        List<ProblemsResponse.Item> problems = pipeline.extract(request.text()).stream()
+        SuggestingPipeline.Extraction extraction = pipeline.extract(request.text());
+        List<ProblemsResponse.Item> problems = extraction.problems().stream()
                 .map(p -> SourceLocator.locate(request.text(), p.source())
                         .map(span -> new ProblemsResponse.Item(p.problem(), p.source(), span.start(), span.end()))
                         .orElseGet(() -> new ProblemsResponse.Item(p.problem(), p.source(), null, null)))
                 .toList();
         log.info("Extracted {} problem(s), {} not found in the text", problems.size(),
                 problems.stream().filter(p -> p.start() == null).count());
-        ctx.json(new ProblemsResponse(problems));
+        ctx.json(new ProblemsResponse(problems, extraction.truncated()));
     }
 
     // шаг 2 CIM-10: {"problems": [...], "proposed": [...]} → MatchResponse. Без LLM, быстро.

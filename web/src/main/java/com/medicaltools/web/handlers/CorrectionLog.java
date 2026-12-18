@@ -55,11 +55,11 @@ public final class CorrectionLog {
             try {
                 Files.writeString(file, lines, StandardCharsets.UTF_8,
                         StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                log.info("Recorded {} problem correction(s)", pairs.size());
             } catch (IOException e) {
                 log.warn("Cannot write corrections to {}: {}", file, e.getMessage());
             }
         }
-        log.info("Recorded {} problem correction(s)", pairs.size());
     }
 
     private static String clean(String s) {

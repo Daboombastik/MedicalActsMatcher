@@ -4,6 +4,9 @@ import com.medicaltools.common.connectors.llm.LlmConnector;
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -14,6 +17,8 @@ import java.util.Set;
 // В общем списке на все фразы у каждой оставалось 5–30 мест, а правильный код по эмбеддингу часто на 20–150-м.
 // Ничего не выписано — один проход по всему тексту (fallback)
 public class PerItemPipeline implements MatchingPipeline {
+
+    private static final Logger log = LoggerFactory.getLogger(PerItemPipeline.class);
 
     private final ItemExtractor extractor;
     private final CandidateRetriever retriever;
@@ -56,7 +61,7 @@ public class PerItemPipeline implements MatchingPipeline {
                     .filter(e -> shown.add(e.code()))
                     .limit(CODES_PER_PROBLEM)
                     .toList();
-            System.out.println("ITEM: " + item + " -> " + codes.stream().map(NomenclatureEntry::code).toList());
+            log.debug("Item: {} -> {}", item, codes.stream().map(NomenclatureEntry::code).toList());
             if (!codes.isEmpty()) findings.add(new Finding(item, codes));
         }
         return findings;
