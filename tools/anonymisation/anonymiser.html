@@ -67,7 +67,7 @@
                         <input type="number" id="shift" min="1" max="3650" style="width: 6em"> jours</label>
                 </div>
                 <p class="muted" style="margin-top: 8px">Le décalage garde les intervalles entre les dates. Utilisez le même
-                    nombre pour tous les comptes rendus d'un même patient. La date de naissance est toujours masquée ;
+                    nombre pour tous les comptes rendus d'un même patient. La date de naissance et les dates sans année (« le 12 mars ») sont toujours masquées ;
                     une année seule (« depuis 2010 ») est conservée.</p>
             </div>
         </div>
@@ -141,6 +141,28 @@ const CAPS_OK = new Set(['CONCLUSION', 'CONCLUSIONS', 'EVOLUTION', 'ÉVOLUTION',
     'ADRESSE', 'MÉDECIN', 'VILLE', 'ÉTABLISSEMENT', 'TÉLÉPHONE', 'EMAIL', 'NUMÉRO', 'NAISSANCE', 'DÉCÈS', 'ENTREE',
     'ENTRÉE', 'TRAITANT', 'COURRIER', 'SYNTHESE', 'SYNTHÈSE', 'RESULTATS', 'RÉSULTATS', 'PLAN', 'SUIVI', 'DOSE',
     'PRESCRIPTION', 'PRESCRIPTIONS', 'ORDONNANCE', 'INTERVENTION', 'OPERATOIRE', 'OPÉRATOIRE', 'COMPTE-RENDU', 'MASQUÉ']);
+
+// слова, с которых обычно начинается фраза или строка: в начале фразы не «проверить». Всё остальное с заглавной —
+// возможно, фамилия («Martin a été revu»). Слова, похожие на фамилии (Petit, Blanc, Roche…), сюда не добавлять
+const STARTERS = new Set(`Le La Les Un Une Des Du De Au Aux Ce Cet Cette Ces Il Elle Ils Elles On Nous Vous Je Son Sa Ses
+    Leur Leurs Notre Votre Mon Ma Mes Et Ou Mais Donc Car Or Ni En Dans Sur Sous Par Pour Avec Sans Chez Vers Entre
+    Depuis Pendant Durant Avant Après Dès Lors Lorsque Quand Si Comme Selon Malgré Suite Puis Ensuite Enfin Ainsi Alors
+    Actuellement Aujourd'hui Hier Cependant Toutefois Néanmoins Par Pas Plus Peu Très Aucun Aucune Tout Toute Tous Toutes
+    Plusieurs Quelques Absence Présence Patient Patiente Monsieur Madame Mademoiselle Mme Mlle Mr Dr Pr Docteur Professeur
+    Médecin Homme Femme Enfant Cher Chère Chers Confrère Consœur Service Motif Histoire Antécédent Antécédents Allergie
+    Allergies Traitement Traitements Examen Examens Conclusion Évolution Evolution Diagnostic Diagnostics Compte Rendu
+    Compte-rendu Hospitalisation Hospitalisé Hospitalisée Admis Admise Adressé Adressée Entrée Sortie Retour Transfert
+    Consultation Intervention Opération Tentative Succès Échec Echec Mise Pose Ablation Reprise Arrêt Début Fin Poursuite
+    Surveillance Suivi Contrôle Bilan Biologie Imagerie Radiographie Radio Scanner Échographie Echographie IRM ECG
+    Coronarographie Angioplastie Franchissement Application Fermeture Implantation Douleur Douleurs Fièvre Toux Dyspnée
+    Chute Fracture Plaie Hématome Contusion Traumatisme Infection Insuffisance Hypertension Diabète Cancer Pneumopathie
+    Cardiopathie Fibrillation Tension Pouls Température Poids Taille Saturation Auscultation Abdomen Cœur Coeur Poumons
+    Bon Bonne État Etat Amélioration Aggravation Stabilité Apyrétique Conscient Consciente Autonome Vit Vu Vue Revu Revue
+    Nom Prénom Adresse Domicile Né Née Date Téléphone Tél Email Merci Cordialement Bien Veuillez Rendez-vous Ordonnance
+    Prescription Dose Matin Midi Soir Jour Habite Domicilié Domiciliée Mode Risque Facteurs Tabagisme Tabac Alcool
+    Ancien Ancienne Chirurgie Chirurgical Chirurgicaux Médical Médicaux Familiaux Résultat Résultats Synthèse Projet
+    Conduite Prise Recherche Découverte Apparition Persistance Régression Devant Outre Concernant Décès Accident
+    Peut-être Jusqu'à Lorsqu'il Lorsqu'elle Puisqu'il`.split(/\s+/));
 
 // буквы с диакритикой и без — одно и то же (для списка врача)
 const ACCENTS = {a: 'aàâä', e: 'eéèêë', i: 'iîï', o: 'oôö', u: 'uùûü', c: 'cç', y: 'yÿ'};
@@ -262,6 +284,10 @@ function buildRules(options) {
     rules.push({re: new RegExp(`\\b${ANY_DATE}\\b`, 'gi'), tag: date});
     rules.push({re: new RegExp(`\\b${MONTH_RE}\\s+(?:19|20)\\d{2}\\b`, 'gi'), tag: date});
     rules.push({re: /\b(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}\b/g, tag: date});
+    // дата без года: «le 12 mars», и первый день в «du 12 au 15 mars». Сдвигать нечего (високосный год неизвестен) —
+    // всегда метка. Не \b в конце: «2 décès» — не «2 déc»
+    rules.push({re: new RegExp(`\\b${DAY}\\s+${MONTH_RE}(?![${LETTER}])`, 'gi'), tag: '[DATE]'});
+    rules.push({re: new RegExp(`\\b${DAY}(?=\\s*(?:au|et|-|–)\\s*${DAY}\\s+${MONTH_RE}(?![${LETTER}]))`, 'gi'), tag: '[DATE]'});
     return rules;
 }
 
@@ -278,16 +304,19 @@ function anonymize(input, options = {}) {
             found.push({start, end, replacement, priority});
         }
     });
-    // пересечения: раньше в тексте, затем важнее, затем длиннее
-    found.sort((a, b) => a.start - b.start || a.priority - b.priority || (b.end - b.start) - (a.end - a.start));
+    // раньше в тексте, затем длиннее, затем важнее
+    found.sort((a, b) => a.start - b.start || b.end - a.end || a.priority - b.priority);
+    // пересечения: заменяем ВЕСЬ объединённый участок, иначе хвост одной из находок остался бы в тексте
+    // («12 rue Hugo tel 06…» → «12 rue Hugo tel [TÉLÉPHONE]»). Внутри другой находки — метка внешней
     const chosen = [];
     for (const f of found) {
         const last = chosen[chosen.length - 1];
-        if (last && f.start < last.end) {
-            if (f.priority < last.priority) chosen[chosen.length - 1] = f;   // важнее — заменяет
-            continue;
+        if (!last || f.start >= last.end) {
+            chosen.push({...f});
+        } else if (f.end > last.end) {
+            last.end = f.end;
+            if (!last.replacement.includes(f.replacement)) last.replacement += ` ${f.replacement}`;
         }
-        chosen.push(f);
     }
     const segments = [];
     let pos = 0;
@@ -300,20 +329,30 @@ function anonymize(input, options = {}) {
     return {text: segments.map(s => s.text).join(''), segments, replaced: chosen.length};
 }
 
-// в незаменённом тексте: СЛОВА ПРОПИСНЫМИ (кроме заголовков) и Имена с заглавной посреди фразы — возможно, фамилии
+// в незаменённом тексте возможно личное: СЛОВА ПРОПИСНЫМИ (кроме заголовков), слова с заглавной (в начале фразы — кроме
+// STARTERS), даты без года "15/03" (это может быть и результат измерения — решает врач).
+// tag — метка, если врач щёлкнет по слову
 function flagWords(plainText) {
     const flags = [];
     const re = new RegExp(`(?<![${LETTER}\\[])[${UPPER}][${LETTER}'’-]+`, 'g');
     for (const m of plainText.matchAll(re)) {
         const word = m[0];
         const before = plainText.slice(Math.max(0, m.index - 2), m.index);
-        const allCaps = word === word.toUpperCase() && word.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 4;
-        const midSentence = /[a-zà-ÿ,] $/.test(before) && word !== word.toUpperCase();
-        if ((allCaps && !CAPS_OK.has(word)) || (midSentence && word.length >= 3)) {
-            flags.push({start: m.index, end: m.index + word.length});
+        const isUpper = word === word.toUpperCase();
+        const allCaps = isUpper && word.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 4;
+        const midSentence = /[a-zà-ÿ,] $/.test(before);
+        // "L'examen", "D'une": с маленькой после апострофа — не имя; "D'Artagnan", "O'Neil" — имя
+        const ordinary = STARTERS.has(word.replace('’', "'")) || /^(?:[LDSNCJMT]|Qu)['’][a-zà-ÿœ]/.test(word);
+        if ((allCaps && !CAPS_OK.has(word)) || (!isUpper && (midSentence ? word.length >= 3 : !ordinary))) {
+            flags.push({start: m.index, end: m.index + word.length, tag: '[NOM]'});
         }
     }
-    return flags;
+    // месяц из двух цифр или слово перед датой: "TA 12/8" — давление, не дата
+    const dayMonth = /(?<![\d/.,])(?:(?<=\b(?:le|du|au|dès)\s+)(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])|(?:0?[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2]))(?![\d/])/gi;
+    for (const m of plainText.matchAll(dayMonth)) {
+        flags.push({start: m.index, end: m.index + m[0].length, tag: '[DATE]'});
+    }
+    return flags.sort((a, b) => a.start - b.start);
 }
 
 if (typeof module !== 'undefined') module.exports = {anonymize, flagWords, shiftDate, parseTerms};
@@ -355,7 +394,7 @@ if (typeof document !== 'undefined') {
                 span.className = 'check';
                 span.textContent = word;
                 span.title = 'Cliquer pour masquer ce mot partout';
-                span.addEventListener('click', () => addTerm(word));
+                span.addEventListener('click', () => addTerm(word, f.tag));
                 preview.append(span);
                 pos = f.end;
                 toCheck++;
@@ -368,10 +407,11 @@ if (typeof document !== 'undefined') {
         updateButtons();
     }
 
-    function addTerm(word) {
+    function addTerm(word, tag) {
+        const line = tag === '[NOM]' ? word : `${word}=${tag}`;
         const terms = $('terms');
         const lines = terms.value.split('\n').map(l => l.trim()).filter(Boolean);
-        if (!lines.some(l => l.toLowerCase() === word.toLowerCase())) lines.push(word);
+        if (!lines.some(l => l.toLowerCase() === line.toLowerCase())) lines.push(line);
         terms.value = lines.join('\n');
         run();
     }
