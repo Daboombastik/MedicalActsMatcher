@@ -6,7 +6,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
+import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -15,10 +15,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 
-public class XlsNomenclatureParser implements Parser<NomenclatureEntry> {
-
-    private static final String regex = "^[A-Z]{4}\\d{3}$";
-    private static final Pattern pattern = Pattern.compile(regex);
+public class CcamParser implements Parser<NomenclatureEntry> {
 
     @Override
     public List<NomenclatureEntry> parse(String path) {
@@ -35,16 +32,17 @@ public class XlsNomenclatureParser implements Parser<NomenclatureEntry> {
                 if (cellCode == null) {
                     continue;
                 }
-                var code = dataFormatter.formatCellValue(cellCode);
-                if (!pattern.matcher(code).matches()) {
+                var raw = dataFormatter.formatCellValue(cellCode);
+                if (!Nomenclature.CCAM.isCode(raw)) {
                     continue;
                 }
+                var code = Nomenclature.normalize(raw);
                 var cellName = row.getCell(6);
                 var name =
                     cellName != null
                         ? new DataFormatter().formatCellValue(cellName)
                         : "Unknown";
-                NomenclatureEntry entry = new NomenclatureEntry(code, name, null);
+                NomenclatureEntry entry = new NomenclatureEntry(Nomenclature.CCAM, code, name, null);
                 entries.add(entry);
             }
         } catch (IOException e) {

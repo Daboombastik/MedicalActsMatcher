@@ -1,0 +1,174 @@
+# Dictionnaire de correspondances pour les suggestions CIM-10.
+# Format : terme écrit par le médecin <TAB> remplacement. Une ligne par correspondance, # = commentaire.
+#
+# Règles de recherche :
+#  - mot entier ; le terme le plus long gagne (« insuffisance rénale chronique terminale » avant « insuffisance rénale chronique ») ;
+#  - un terme tout en MAJUSCULES (abréviation) respecte la casse : « FA » ne remplace pas « fa » ;
+#  - sinon casse, accents, tirets/espaces, féminin en -e et pluriel en -s/-x sont ignorés.
+#
+# [texte]     — appliqué au compte rendu AVANT l'extraction par le modèle : abréviations sans ambiguïté, médicaments.
+#               Les abréviations ambiguës sont volontairement absentes : IC, IR, IRA, IM, IVG, BAV, EP, PC, PA, K.
+# [problèmes] — appliqué à chaque ligne de problème : formulation du médecin → libellé de la CIM-10.
+#               Seulement des expressions précises : un mot isolé (« hématome ») peut désigner des lésions très différentes.
+
+[texte]
+# cardio-vasculaire
+HTA	hypertension artérielle
+FA	fibrillation auriculaire
+ACFA	arythmie complète par fibrillation auriculaire
+AC/FA	arythmie complète par fibrillation auriculaire
+TSV	tachycardie supraventriculaire
+BBG	bloc de branche gauche
+BBD	bloc de branche droit
+IDM	infarctus du myocarde
+SCA	syndrome coronarien aigu
+STEMI	infarctus du myocarde avec sus-décalage du segment ST
+NSTEMI	infarctus du myocarde sans sus-décalage du segment ST
+ICC	insuffisance cardiaque congestive
+OAP	œdème aigu du poumon
+CMD	cardiomyopathie dilatée
+CMH	cardiomyopathie hypertrophique
+RAo	rétrécissement aortique
+RAC	rétrécissement aortique calcifié
+AOMI	artériopathie oblitérante des membres inférieurs
+AAA	anévrisme de l'aorte abdominale
+TVP	thrombose veineuse profonde
+MTEV	maladie thromboembolique veineuse
+HTP	hypertension pulmonaire
+# neurologie
+AVC	accident vasculaire cérébral
+AIT	accident ischémique transitoire
+HSA	hémorragie sous-arachnoïdienne
+HSD	hématome sous-dural
+HED	hématome extradural
+HTIC	hypertension intracrânienne
+TC	traumatisme crânien
+SEP	sclérose en plaques
+SLA	sclérose latérale amyotrophique
+# endocrinologie, métabolisme
+DT1	diabète de type 1
+DT2	diabète de type 2
+DID	diabète insulinodépendant
+DNID	diabète non insulinodépendant
+# rein, urologie
+IRC	insuffisance rénale chronique
+IRCT	insuffisance rénale chronique terminale
+MRC	maladie rénale chronique
+IU	infection urinaire
+PNA	pyélonéphrite aiguë
+HBP	hypertrophie bénigne de la prostate
+# pneumologie
+BPCO	bronchopneumopathie chronique obstructive
+SAOS	syndrome d'apnées obstructives du sommeil
+SAS	syndrome d'apnées du sommeil
+PNP	pneumopathie
+PFLA	pneumopathie franche lobaire aiguë
+SDRA	syndrome de détresse respiratoire aiguë
+# digestif
+RGO	reflux gastro-œsophagien
+MICI	maladie inflammatoire chronique de l'intestin
+NASH	stéatohépatite non alcoolique
+VHB	hépatite virale B
+VHC	hépatite virale C
+# autres
+VIH	infection par le VIH
+DMLA	dégénérescence maculaire liée à l'âge
+PR	polyarthrite rhumatoïde
+SPA	spondylarthrite ankylosante
+LED	lupus érythémateux disséminé
+CIVD	coagulation intravasculaire disséminée
+AEG	altération de l'état général
+ATCD	antécédents
+# médicaments : la classe aide le modèle à reconnaître un traitement au long cours
+Eliquis	Eliquis (anticoagulant)
+apixaban	apixaban (anticoagulant)
+Xarelto	Xarelto (anticoagulant)
+rivaroxaban	rivaroxaban (anticoagulant)
+Pradaxa	Pradaxa (anticoagulant)
+dabigatran	dabigatran (anticoagulant)
+Préviscan	Préviscan (anticoagulant)
+fluindione	fluindione (anticoagulant)
+Coumadine	Coumadine (anticoagulant)
+warfarine	warfarine (anticoagulant)
+AVK	antivitamine K (anticoagulant)
+AOD	anticoagulant oral direct
+Kardégic	Kardégic (antiagrégant plaquettaire)
+Plavix	Plavix (antiagrégant plaquettaire)
+clopidogrel	clopidogrel (antiagrégant plaquettaire)
+
+[problèmes]
+# traumatologie de surface
+hématome orbitaire	contusion de la paupière et de la région péri-oculaire
+hématome périorbitaire	contusion de la paupière et de la région péri-oculaire
+hématome péri-orbitaire	contusion de la paupière et de la région péri-oculaire
+hématome orbito-temporal	contusion de la paupière et de la région péri-oculaire
+hématome de la région orbito-temporale	contusion de la paupière et de la région péri-oculaire
+hématome sous-cutané de la région orbito-temporale	contusion de la paupière et de la région péri-oculaire
+hématome de la région orbitaire	contusion de la paupière et de la région péri-oculaire
+hématome sous-cutané orbitaire	contusion de la paupière et de la région péri-oculaire
+hématome sous-cutané orbito-temporal	contusion de la paupière et de la région péri-oculaire
+hématome palpébral	contusion de la paupière et de la région péri-oculaire
+ecchymose palpébrale	contusion de la paupière et de la région péri-oculaire
+œil au beurre noir	contusion de la paupière et de la région péri-oculaire
+hématome du cuir chevelu	contusion du cuir chevelu
+bosse du cuir chevelu	contusion du cuir chevelu
+hématome frontal	contusion d'autres parties de la tête
+dermabrasion	écorchure
+plaie du cuir chevelu	plaie ouverte du cuir chevelu
+traumatisme crânien	lésion traumatique de la tête
+entorse de cheville	entorse et foulure de la cheville
+fracture du col fémoral	fracture du col du fémur
+# circonstances
+chute de sa hauteur	chute de plain-pied
+chute de sa propre hauteur	chute de plain-pied
+chute dans les escaliers	chute dans un escalier
+# cardio-vasculaire
+fibrillation atriale	fibrillation auriculaire
+arythmie complète par fibrillation auriculaire	fibrillation auriculaire
+flutter atrial	flutter auriculaire
+coronaropathie	maladie coronaire
+maladie coronarienne	maladie coronaire
+cardiopathie ischémique	cardiopathie artérioscléreuse
+décompensation cardiaque	insuffisance cardiaque
+thrombose veineuse profonde	phlébite et thrombophlébite des vaisseaux profonds des membres inférieurs
+artériopathie oblitérante des membres inférieurs	athérosclérose des artères distales
+accident vasculaire cérébral ischémique	infarctus cérébral
+AVC ischémique	infarctus cérébral
+malaise vagal	syncope vaso-vagale
+# traitements au long cours
+traitement anticoagulant	utilisation actuelle à long terme d'anticoagulants
+sous anticoagulant	utilisation actuelle à long terme d'anticoagulants
+anticoagulation au long cours	utilisation actuelle à long terme d'anticoagulants
+# métabolisme
+dyslipidémie	hyperlipidémie
+troubles dyslipidémiques	hyperlipidémie
+dyslipidémie mixte	hyperlipidémie mixte
+hypercholestérolémie	hypercholestérolémie pure
+dénutrition	malnutrition protéino-énergétique
+déshydratation	hypovolémie
+hyponatrémie	hypo-osmolarité et hyponatrémie
+# foie
+pathologie hépatique	maladie du foie
+hépatopathie	maladie du foie
+angiome hépatique	hémangiome du foie
+# rein, urologie
+insuffisance rénale chronique terminale	maladie rénale chronique stade 5
+insuffisance rénale chronique	maladie rénale chronique
+infection urinaire	infection des voies urinaires
+néphropathie diabétique	diabète avec complications rénales
+# pneumologie
+pneumonie	pneumopathie
+bronchopneumopathie chronique obstructive	maladie pulmonaire obstructive chronique
+# psychiatrie, addictions
+syndrome dépressif	épisode dépressif
+éthylisme chronique	syndrome de dépendance à l'alcool
+alcoolisme chronique	syndrome de dépendance à l'alcool
+# symptômes
+douleurs diffuses	douleur généralisée
+céphalées	céphalée
+vertiges	étourdissements
+troubles de la marche	difficulté à la marche
+# appareil locomoteur
+arthrose du genou	gonarthrose
+arthrose de hanche	coxarthrose
+arthrose de la hanche	coxarthrose

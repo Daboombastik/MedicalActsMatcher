@@ -1,14 +1,9 @@
 package com.medicaltools.matcher;
 
-import com.medicaltools.common.model.NomenclatureEntry;
-
 import java.util.List;
-import java.util.Optional;
 
-public record MatchingPipeline(CandidateRetriever retriever, Matcher matcher, int topK) {
-
-    public Optional<NomenclatureEntry> match(String text) {
-        List<NomenclatureEntry> candidates = retriever.retrieve(text, topK);
-        return candidates.isEmpty() ? Optional.empty() : matcher.match(text, candidates);
-    }
+// текст документа → подходящие коды, сгруппированные по проблемам из текста; пустой список — ничего.
+// Порядок — порядок проблем, а не значимость: диагноз выбирает врач
+public interface MatchingPipeline {
+    List<Finding> match(String text);
 }

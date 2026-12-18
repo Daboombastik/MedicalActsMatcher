@@ -10,26 +10,57 @@
 <body>
 <main>
     <h1>Medical Acts Matcher</h1>
-    <p class="hint">Collez le compte rendu — le service propose le code CCAM correspondant.</p>
+    <p class="hint">Collez le compte rendu — le service propose les codes correspondants :
+        acte (CCAM) ou diagnostics (CIM-10).</p>
 
-    <form id="match-form">
+    <!-- слева текст, справа результат. CIM-10: справа строки «проблема (правится) → её коды»; на узком экране —
+         друг под другом -->
+    <div class="layout">
+    <form id="match-form" class="input">
+        <fieldset class="nomenclature">
+            <legend>Nomenclature</legend>
+            <label><input type="radio" name="nomenclature" value="CCAM" checked> CCAM — actes</label>
+            <label><input type="radio" name="nomenclature" value="CIM10"> CIM-10 — diagnostics</label>
+        </fieldset>
+
         <label for="text">Texte du compte rendu</label>
-        <textarea id="text" name="text" required placeholder="EVOLUTION DANS LE SERVICE…"></textarea>
+        <!-- подсветка фразы, из которой выписана проблема: textarea прозрачная, под ней подложка с <mark> -->
+        <div class="text-wrap">
+            <div id="text-backdrop" class="backdrop" aria-hidden="true"></div>
+            <textarea id="text" name="text" required placeholder="EVOLUTION DANS LE SERVICE…"></textarea>
+        </div>
         <div class="actions">
-            <button type="submit" id="submit">Rechercher</button>
+            <button type="submit" id="submit">Analyser</button>
             <button type="button" id="cancel" hidden>Annuler</button>
             <span id="status" class="status" aria-live="polite"></span>
         </div>
     </form>
 
-    <!-- блоки ответа: по умолчанию скрыты, app.js показывает нужный -->
+    <div class="output">
+    <!-- до первого запроса справа подсказка, потом блоки ответа: app.js показывает нужный -->
+    <section id="placeholder" class="message neutral placeholder">Les codes proposés apparaîtront ici.</section>
     <section id="error" class="message error" role="alert" hidden></section>
-    <section id="not-found" class="message neutral" hidden>Aucun code CCAM correspondant trouvé.</section>
+    <section id="not-found" class="message neutral" hidden></section>
+
+    <section id="truncated" class="message neutral" role="status" hidden>La liste des problèmes est peut-être incomplète :
+        le texte en contient trop pour une seule analyse. Vérifiez la fin du compte rendu et ajoutez les problèmes
+        manquants, ou analysez le texte en plusieurs parties.</section>
 
     <section id="result" class="result" hidden>
-        <div class="code" id="result-code"></div>
-        <div class="name" id="result-name"></div>
+        <!-- выбранные коды всегда на виду: закреплены сверху при прокрутке -->
+        <div class="selection">
+            <span class="selection-label">Codes sélectionnés</span>
+            <div id="selected-codes" class="chips"></div>
+            <button type="button" id="copy" disabled>Copier</button>
+        </div>
+        <p id="result-hint" class="hint">Corrigez un problème puis appuyez sur Entrée : ses codes sont recherchés à nouveau.
+            Cochez les codes qui conviennent — le choix vous appartient.</p>
+        <div id="rows-head" class="row rows-head"><span>Problème</span><span>Codes proposés</span></div>
+        <ol id="rows" class="rows"></ol>
+        <button type="button" id="add-problem" class="link">+ Ajouter un problème</button>
     </section>
+    </div>
+    </div>
 </main>
 </body>
 </html>

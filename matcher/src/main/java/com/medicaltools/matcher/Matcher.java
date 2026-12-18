@@ -3,9 +3,9 @@ package com.medicaltools.matcher;
 import com.medicaltools.common.model.NomenclatureEntry;
 
 import java.util.List;
-import java.util.Optional;
 
-// выбирает одно лучшее соответствие среди кандидатов
+// выбирает соответствия среди кандидатов в порядке значимости (первое — главное, для CIM-10 это DP);
+// пустой список — ничего не подошло
 public interface Matcher {
-    Optional<NomenclatureEntry> match(String text, List<NomenclatureEntry> candidates);
+    List<NomenclatureEntry> match(String text, List<NomenclatureEntry> candidates);
 }

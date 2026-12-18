@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<!-- никаких сетевых запросов: медицинский текст не должен покинуть компьютер. Браузер сам запретит любую загрузку -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pré-anonymisation de comptes rendus</title>
+<style>
+    :root { --bg: #fff; --fg: #1d1d1f; --muted: #6e6e73; --border: #d2d2d7; --accent: #0a66c2;
+            --done: #d8f0dc; --check: #fff1b8; --panel: #f5f5f7; }
+    @media (prefers-color-scheme: dark) {
+        :root { --bg: #1c1c1e; --fg: #f2f2f7; --muted: #98989f; --border: #3a3a3c; --accent: #4c9bf0;
+                --done: #1f3d27; --check: #4a3f12; --panel: #2c2c2e; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, sans-serif; }
+    main { max-width: 1400px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; }
+    h2 { margin: 0 0 8px; font-size: 1rem; }
+    p { margin: 0 0 12px; }
+    .muted { color: var(--muted); }
+    .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+    textarea, input[type=text], input[type=number] {
+        width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+        background: var(--bg); color: var(--fg); font: inherit;
+    }
+    textarea { min-height: 40vh; resize: vertical; }
+    #terms { min-height: 7em; }
+    .panel { padding: 14px 16px; border-radius: 8px; background: var(--panel); margin-bottom: 16px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 10px; }
+    label { cursor: pointer; }
+    button { padding: 7px 16px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent);
+             color: #fff; font: inherit; cursor: pointer; }
+    button.secondary { background: transparent; color: var(--accent); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    #preview { min-height: 40vh; max-height: 70vh; overflow: auto; padding: 8px 10px; border: 1px solid var(--border);
+               border-radius: 8px; white-space: pre-wrap; overflow-wrap: break-word; }
+    .done { background: var(--done); border-radius: 3px; padding: 0 2px; }
+    .check { background: var(--check); border-radius: 3px; padding: 0 2px; cursor: pointer; }
+    .legend span { margin-right: 14px; }
+    #result { min-height: 30vh; }
+    .warning { padding: 10px 14px; border-left: 4px solid #d29922; background: var(--panel); border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+    <h1>Pré-anonymisation de comptes rendus</h1>
+    <p class="muted">Cette page fonctionne entièrement sur votre ordinateur, sans connexion : le texte n'est envoyé nulle part.
+        Le remplacement automatique ne trouve pas tout — <strong>une relecture complète reste indispensable</strong>.</p>
+
+    <div class="panel">
+        <h2>Réglages</h2>
+        <div class="grid">
+            <div>
+                <label for="terms"><strong>Noms à masquer en plus</strong> — un par ligne : patient, médecins, service, ville…
+                    Facultatif : <code>terme=[BALISE]</code>.</label>
+                <textarea id="terms" placeholder="DUPONT&#10;Jean&#10;DEMONTIS=[MÉDECIN]&#10;Beauvais=[VILLE]"></textarea>
+            </div>
+            <div>
+                <strong>Dates</strong>
+                <div class="row">
+                    <label><input type="radio" name="dates" value="tag" checked> remplacer par [DATE]</label>
+                    <label><input type="radio" name="dates" value="shift"> décaler de
+                        <input type="number" id="shift" min="1" max="3650" style="width: 6em"> jours</label>
+                </div>
+                <p class="muted" style="margin-top: 8px">Le décalage garde les intervalles entre les dates. Utilisez le même
+                    nombre pour tous les comptes rendus d'un même patient. La date de naissance et les dates sans année (« le 12 mars ») sont toujours masquées ;
+                    une année seule (« depuis 2010 ») est conservée.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div>
+            <h2>1. Texte d'origine</h2>
+            <textarea id="source" placeholder="Collez ici le compte rendu…"></textarea>
+            <div class="row"><button id="run">Anonymiser</button><span id="stats" class="muted"></span></div>
+        </div>
+        <div>
+            <h2>2. Vérification</h2>
+            <p class="legend muted"><span class="done">remplacé</span> <span class="check">à vérifier</span>
+                — cliquez sur un mot jaune pour le masquer partout.</p>
+            <div id="preview" class="muted">Le résultat apparaîtra ici.</div>
+        </div>
+    </div>
+
+    <h2 style="margin-top: 20px">3. Texte final (modifiable)</h2>
+    <textarea id="result" placeholder="Après l'anonymisation, corrigez ici ce qui reste."></textarea>
+    <div class="row">
+        <label><input type="checkbox" id="reviewed"> J'ai relu tout le texte : il ne contient plus d'information
+            permettant d'identifier le patient, les soignants ou l'établissement.</label>
+    </div>
+    <div class="row">
+        <input type="text" id="filename" value="compte_rendu_anonymise.txt" style="max-width: 22em">
+        <button id="download" disabled>Télécharger .txt</button>
+        <button id="copy" class="secondary" disabled>Copier</button>
+    </div>
+    <p class="warning" style="margin-top: 16px">Remplacer les noms par des balises est une <em>pseudonymisation</em> :
+        au sens du RGPD, les données peuvent rester personnelles. Vérifiez avec le DPO de votre établissement avant tout envoi.</p>
+</main>
+
+<script>
+'use strict';
+
+// ---------- ядро: чистая функция, без DOM (проверяется и в node) ----------
+
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre',
+    'novembre', 'décembre'];
+const MONTH_RE = '(?:janv(?:ier)?|f[ée]v(?:r(?:ier)?)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|ao[uû]t|sept(?:embre)?'
+    + '|oct(?:obre)?|nov(?:embre)?|d[ée]c(?:embre)?)\\.?';
+const UPPER = 'A-ZÀ-ÖØ-Þ';
+const LETTER = 'A-Za-zÀ-ÖØ-öø-ÿ';
+// имя собственное: с заглавной (Martin, DEMONTIS, Saint-Pierre, O'Neil)
+const CAP = `[${UPPER}][${LETTER}'’-]+`;
+const NAMES = `${CAP}(?:\\s+${CAP}){0,2}`;
+const DAY = '(?:1er|[0-3]?\\d)';
+const NUM_DATE = '[0-3]?\\d[/.-][01]?\\d[/.-](?:19|20)?\\d{2}';
+const TEXT_DATE = `${DAY}\\s+${MONTH_RE}\\s+(?:19|20)\\d{2}`;
+const ANY_DATE = `(?:${NUM_DATE}|${TEXT_DATE})`;
+
+// крупные города Франции; только с заглавной или ПРОПИСНЫМИ, чтобы не задеть обычные слова
+const CITIES = ['Paris', 'Marseille', 'Lyon', 'Toulouse', 'Nice', 'Nantes', 'Montpellier', 'Strasbourg', 'Bordeaux',
+    'Lille', 'Rennes', 'Reims', 'Toulon', 'Saint-Étienne', 'Le Havre', 'Grenoble', 'Dijon', 'Angers', 'Nîmes',
+    'Villeurbanne', 'Clermont-Ferrand', 'Le Mans', 'Aix-en-Provence', 'Brest', 'Tours', 'Amiens', 'Limoges',
+    'Annecy', 'Perpignan', 'Boulogne-Billancourt', 'Metz', 'Besançon', 'Orléans', 'Saint-Denis', 'Rouen',
+    'Argenteuil', 'Montreuil', 'Mulhouse', 'Caen', 'Nancy', 'Saint-Paul', 'Roubaix', 'Tourcoing', 'Nanterre',
+    'Vitry-sur-Seine', 'Avignon', 'Créteil', 'Poitiers', 'Dunkerque', 'Aubervilliers', 'Versailles', 'Colombes',
+    'Courbevoie', 'Rueil-Malmaison', 'Béziers', 'La Rochelle', 'Pau', 'Calais', 'Cannes', 'Antibes', 'Ajaccio',
+    'Bastia', 'Beauvais', 'Compiègne', 'Abbeville', 'Saint-Quentin', 'Laon', 'Soissons', 'Arras', 'Lens',
+    'Valenciennes', 'Troyes', 'Chartres', 'Bourges', 'Niort', 'Lorient', 'Vannes', 'Quimper', 'Saint-Malo',
+    'Cherbourg', 'Évreux', 'Colmar', 'Valence', 'Chambéry', 'Bayonne', 'Ajaccio', 'Fort-de-France', 'Pointe-à-Pitre'];
+
+// заголовки разделов и частые ПРОПИСНЫЕ слова отчётов: не «проверить»
+const CAPS_OK = new Set(['CONCLUSION', 'CONCLUSIONS', 'EVOLUTION', 'ÉVOLUTION', 'SERVICE', 'TRAITEMENT', 'TRAITEMENTS',
+    'SORTIE', 'ANTECEDENTS', 'ANTÉCÉDENTS', 'HISTOIRE', 'MALADIE', 'EXAMEN', 'EXAMENS', 'CLINIQUE', 'CLINIQUES',
+    'BIOLOGIE', 'IMAGERIE', 'MOTIF', 'HOSPITALISATION', 'DIAGNOSTIC', 'DIAGNOSTICS', 'MATIN', 'MIDI', 'SOIR', 'COMPTE',
+    'RENDU', 'ALLERGIES', 'ALLERGIE', 'MODE', 'DANS', 'POUR', 'AVEC', 'SANS', 'PLUS', 'DATE', 'NOM', 'PRÉNOM',
+    'ADRESSE', 'MÉDECIN', 'VILLE', 'ÉTABLISSEMENT', 'TÉLÉPHONE', 'EMAIL', 'NUMÉRO', 'NAISSANCE', 'DÉCÈS', 'ENTREE',
+    'ENTRÉE', 'TRAITANT', 'COURRIER', 'SYNTHESE', 'SYNTHÈSE', 'RESULTATS', 'RÉSULTATS', 'PLAN', 'SUIVI', 'DOSE',
+    'PRESCRIPTION', 'PRESCRIPTIONS', 'ORDONNANCE', 'INTERVENTION', 'OPERATOIRE', 'OPÉRATOIRE', 'COMPTE-RENDU', 'MASQUÉ']);
+
+// слова, с которых обычно начинается фраза или строка: в начале фразы не «проверить». Всё остальное с заглавной —
+// возможно, фамилия («Martin a été revu»). Слова, похожие на фамилии (Petit, Blanc, Roche…), сюда не добавлять
+const STARTERS = new Set(`Le La Les Un Une Des Du De Au Aux Ce Cet Cette Ces Il Elle Ils Elles On Nous Vous Je Son Sa Ses
+    Leur Leurs Notre Votre Mon Ma Mes Et Ou Mais Donc Car Or Ni En Dans Sur Sous Par Pour Avec Sans Chez Vers Entre
+    Depuis Pendant Durant Avant Après Dès Lors Lorsque Quand Si Comme Selon Malgré Suite Puis Ensuite Enfin Ainsi Alors
+    Actuellement Aujourd'hui Hier Cependant Toutefois Néanmoins Par Pas Plus Peu Très Aucun Aucune Tout Toute Tous Toutes
+    Plusieurs Quelques Absence Présence Patient Patiente Monsieur Madame Mademoiselle Mme Mlle Mr Dr Pr Docteur Professeur
+    Médecin Homme Femme Enfant Cher Chère Chers Confrère Consœur Service Motif Histoire Antécédent Antécédents Allergie
+    Allergies Traitement Traitements Examen Examens Conclusion Évolution Evolution Diagnostic Diagnostics Compte Rendu
+    Compte-rendu Hospitalisation Hospitalisé Hospitalisée Admis Admise Adressé Adressée Entrée Sortie Retour Transfert
+    Consultation Intervention Opération Tentative Succès Échec Echec Mise Pose Ablation Reprise Arrêt Début Fin Poursuite
+    Surveillance Suivi Contrôle Bilan Biologie Imagerie Radiographie Radio Scanner Échographie Echographie IRM ECG
+    Coronarographie Angioplastie Franchissement Application Fermeture Implantation Douleur Douleurs Fièvre Toux Dyspnée
+    Chute Fracture Plaie Hématome Contusion Traumatisme Infection Insuffisance Hypertension Diabète Cancer Pneumopathie
+    Cardiopathie Fibrillation Tension Pouls Température Poids Taille Saturation Auscultation Abdomen Cœur Coeur Poumons
+    Bon Bonne État Etat Amélioration Aggravation Stabilité Apyrétique Conscient Consciente Autonome Vit Vu Vue Revu Revue
+    Nom Prénom Adresse Domicile Né Née Date Téléphone Tél Email Merci Cordialement Bien Veuillez Rendez-vous Ordonnance
+    Prescription Dose Matin Midi Soir Jour Habite Domicilié Domiciliée Mode Risque Facteurs Tabagisme Tabac Alcool
+    Ancien Ancienne Chirurgie Chirurgical Chirurgicaux Médical Médicaux Familiaux Résultat Résultats Synthèse Projet
+    Conduite Prise Recherche Découverte Apparition Persistance Régression Devant Outre Concernant Décès Accident
+    Peut-être Jusqu'à Lorsqu'il Lorsqu'elle Puisqu'il`.split(/\s+/));
+
+// буквы с диакритикой и без — одно и то же (для списка врача)
+const ACCENTS = {a: 'aàâä', e: 'eéèêë', i: 'iîï', o: 'oôö', u: 'uùûü', c: 'cç', y: 'yÿ'};
+const PLAIN = Object.fromEntries(Object.entries(ACCENTS).flatMap(([k, v]) => [...v].map(ch => [ch, k])));
+
+function escapeRe(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function looseRe(term) {
+    return [...term.toLowerCase()].map(ch => {
+        const base = PLAIN[ch];
+        if (base) return `[${ACCENTS[base]}]`;
+        if (ch === ' ' || ch === '-') return '[\\s-]+';
+        if (ch === '\'' || ch === '’') return '[\'’]';
+        return escapeRe(ch);
+    }).join('');
+}
+
+function plainUpper(s) {
+    return s.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+}
+
+// "DUPONT\nDEMONTIS=[MÉDECIN]" → [{term, tag}]
+function parseTerms(text) {
+    return text.split('\n').map(line => line.trim()).filter(line => line.length >= 2).map(line => {
+        const eq = line.lastIndexOf('=');
+        if (eq > 0 && /^\[.+\]$/.test(line.slice(eq + 1).trim())) {
+            return {term: line.slice(0, eq).trim(), tag: line.slice(eq + 1).trim()};
+        }
+        return {term: line, tag: '[NOM]'};
+    }).filter(t => t.term.length >= 2);
+}
+
+function monthIndex(word) {
+    const w = word.toLowerCase().replace('.', '').normalize('NFD').replace(/\p{M}/gu, '');
+    return MONTHS.findIndex(m => m.normalize('NFD').replace(/\p{M}/gu, '').startsWith(w.slice(0, 3)));
+}
+
+// дата → та же дата + shift дней, в том же виде; не дата (31/13/2020) — null
+function shiftDate(text, days) {
+    let m = text.match(/^([0-3]?\d)([/.-])([01]?\d)\2((?:19|20)?\d{2})$/);
+    if (m) {
+        const [, d, sep, mo, y] = m;
+        const year = y.length === 2 ? (Number(y) > 40 ? 1900 : 2000) + Number(y) : Number(y);
+        const date = valid(year, Number(mo) - 1, Number(d));
+        if (!date) return null;
+        date.setUTCDate(date.getUTCDate() + days);
+        const dd = String(date.getUTCDate()).padStart(d.length, '0');
+        const mm = String(date.getUTCMonth() + 1).padStart(mo.length, '0');
+        const yy = y.length === 2 ? String(date.getUTCFullYear()).slice(2) : String(date.getUTCFullYear());
+        return `${dd}${sep}${mm}${sep}${yy}`;
+    }
+    m = text.match(new RegExp(`^(${DAY})\\s+(${MONTH_RE})\\s+((?:19|20)\\d{2})$`, 'i'));
+    if (m) {
+        const day = m[1].toLowerCase() === '1er' ? 1 : Number(m[1]);
+        const date = valid(Number(m[3]), monthIndex(m[2]), day);
+        if (!date) return null;
+        date.setUTCDate(date.getUTCDate() + days);
+        const d = date.getUTCDate();
+        return `${d === 1 ? '1er' : d} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+    }
+    m = text.match(new RegExp(`^(${MONTH_RE})\\s+((?:19|20)\\d{2})$`, 'i'));
+    if (m) {
+        const date = valid(Number(m[2]), monthIndex(m[1]), 15);
+        if (!date) return null;
+        date.setUTCDate(date.getUTCDate() + days);
+        return `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+    }
+    m = text.match(/^(0?[1-9]|1[0-2])\/((?:19|20)\d{2})$/);
+    if (m) {
+        const date = valid(Number(m[2]), Number(m[1]) - 1, 15);
+        date.setUTCDate(date.getUTCDate() + days);
+        return `${String(date.getUTCMonth() + 1).padStart(m[1].length, '0')}/${date.getUTCFullYear()}`;
+    }
+    return null;
+}
+
+function valid(year, month, day) {
+    if (month < 0 || month > 11 || day < 1 || day > 31) return null;
+    const date = new Date(Date.UTC(year, month, day));
+    return date.getUTCMonth() === month ? date : null;
+}
+
+// правила: регулярка, метка; v — группа, которую заменяем (остальное — подпись поля, её оставляем).
+// Порядок — приоритет при пересечении: раньше в списке — важнее
+function buildRules(options) {
+    const rules = [
+        // поля карточки: "Nom : DUPONT", "Né le : 12/03/1950" — до конца строки
+        {re: /^[ \t]*(?:Nom(?: de naissance| d'usage| marital)?|Patient(?:e)?)[ \t]*:[ \t]*(?<v>[^\n]+)$/gimd, tag: '[NOM]'},
+        {re: /^[ \t]*Pr[ée]noms?[ \t]*:[ \t]*(?<v>[^\n]+)$/gimd, tag: '[PRÉNOM]'},
+        {re: /^[ \t]*(?:Adresse|Domicile)[ \t]*:[ \t]*(?<v>[^\n]+)$/gimd, tag: '[ADRESSE]'},
+        {re: /^[ \t]*(?:N[ée]e?\s+le|Date de naissance|DDN)[ \t]*:?[ \t]*(?<v>[^\n]+)$/gimd, tag: '[DATE DE NAISSANCE]'},
+        {re: new RegExp(`\\bn[ée]e?\\s+le\\s+(?<v>${ANY_DATE})`, 'gid'), tag: '[DATE DE NAISSANCE]'},
+        {re: /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, tag: '[EMAIL]'},
+        // NIR: sexe, année, mois, département (2A/2B), commune, ordre, clé
+        {re: /\b[12]\s?\d{2}\s?(?:0[1-9]|1[0-2]|[2-9]\d)\s?(?:\d{2}|2[AB])\s?\d{3}\s?\d{3}(?:\s?\d{2})?\b/g, tag: '[NIR]'},
+        {re: /(?:\+33\s?|\b0)[1-9](?:[\s.-]?\d{2}){4}\b/g, tag: '[TÉLÉPHONE]'},
+        {re: /\b(?:IPP|NIP|NDA|N°\s*(?:de\s+)?(?:dossier|s[ée]jour|patient|IPP))\s*[:°]?\s*(?<v>[A-Z0-9][A-Z0-9-]{3,})/gid,
+            tag: '[NUMÉRO]'},
+        {re: /\b\d{1,4}(?:\s?(?:bis|ter))?,?\s+(?:rue|avenue|av\.|boulevard|bd|place|chemin|all[ée]e|impasse|route|quai|cours|r[ée]sidence)\s+[^,\n]{2,40}/gi,
+            tag: '[ADRESSE]'},
+        {re: new RegExp(`\\b(?:CHU|CHR|CHI|CH|GHU|Centre hospitalier(?: universitaire| r[ée]gional)?|H[ôo]pital|Clinique|Polyclinique|Groupe hospitalier|Institut)`
+            + `(?:(?:\\s+(?:de|du|des|la|le)|\\s+[dl]['’])*\\s*${CAP}(?:[\\s-]+${CAP})*)+`, 'g'), tag: '[ÉTABLISSEMENT]'},
+        // "Dr DEMONTIS", "Pr Martin Dupont", "Mme Durand"
+        {re: new RegExp(`\\b(?:Dr|Docteur|Pr|Professeur)\\.?\\s+(?<v>${NAMES})`, 'gd'), tag: '[MÉDECIN]'},
+        {re: new RegExp(`\\b(?:M\\.|Mr|Mme|Mlle|Madame|Monsieur)\\s+(?<v>${NAMES})`, 'gd'), tag: '[NOM]'},
+    ];
+    for (const {term, tag} of options.terms) {
+        rules.push({re: new RegExp(`(?<![${LETTER}])${looseRe(term)}(?![${LETTER}])`, 'giu'), tag});
+    }
+    rules.push({re: new RegExp(`\\b(?:0[1-9]|[1-8]\\d|9[0-8])\\d{3}\\s+(?=[${LETTER}]{3})${CAP}(?:[\\s-]+${CAP})*`, 'g'),
+        tag: '[CODE POSTAL] [VILLE]'});
+    const cityForms = [...new Set(CITIES.flatMap(c => [c, c.toUpperCase(), plainUpper(c)]))]
+        .sort((a, b) => b.length - a.length).map(escapeRe);
+    rules.push({re: new RegExp(`(?<![${LETTER}])(?:${cityForms.join('|')})(?![${LETTER}])`, 'g'), tag: '[VILLE]'});
+    // даты: полные, затем "juin 2021" и "06/2021"; год отдельно не трогаем
+    const date = text => options.shift ? shiftDate(text, options.shift) : '[DATE]';
+    rules.push({re: new RegExp(`\\b${ANY_DATE}\\b`, 'gi'), tag: date});
+    rules.push({re: new RegExp(`\\b${MONTH_RE}\\s+(?:19|20)\\d{2}\\b`, 'gi'), tag: date});
+    rules.push({re: /\b(?:0?[1-9]|1[0-2])\/(?:19|20)\d{2}\b/g, tag: date});
+    // дата без года: «le 12 mars», и первый день в «du 12 au 15 mars». Сдвигать нечего (високосный год неизвестен) —
+    // всегда метка. Не \b в конце: «2 décès» — не «2 déc»
+    rules.push({re: new RegExp(`\\b${DAY}\\s+${MONTH_RE}(?![${LETTER}])`, 'gi'), tag: '[DATE]'});
+    rules.push({re: new RegExp(`\\b${DAY}(?=\\s*(?:au|et|-|–)\\s*${DAY}\\s+${MONTH_RE}(?![${LETTER}]))`, 'gi'), tag: '[DATE]'});
+    return rules;
+}
+
+// → {text, segments: [{text, kind: 'plain'|'done'}]}; отдельно flags — слова результата, которые стоит проверить
+function anonymize(input, options = {}) {
+    const opts = {terms: options.terms ?? [], shift: options.shift ?? 0};
+    const found = [];
+    buildRules(opts).forEach((rule, priority) => {
+        for (const m of input.matchAll(rule.re)) {
+            const [start, end] = m.indices?.groups?.v ?? [m.index, m.index + m[0].length];
+            const original = input.slice(start, end);
+            const replacement = typeof rule.tag === 'function' ? rule.tag(original) : rule.tag;
+            if (replacement == null || start === end) continue;   // "31/13/2020" — не дата
+            found.push({start, end, replacement, priority});
+        }
+    });
+    // раньше в тексте, затем длиннее, затем важнее
+    found.sort((a, b) => a.start - b.start || b.end - a.end || a.priority - b.priority);
+    // пересечения: заменяем ВЕСЬ объединённый участок, иначе хвост одной из находок остался бы в тексте
+    // («12 rue Hugo tel 06…» → «12 rue Hugo tel [TÉLÉPHONE]»). Внутри другой находки — метка внешней
+    const chosen = [];
+    for (const f of found) {
+        const last = chosen[chosen.length - 1];
+        if (!last || f.start >= last.end) {
+            chosen.push({...f});
+        } else if (f.end > last.end) {
+            last.end = f.end;
+            if (!last.replacement.includes(f.replacement)) last.replacement += ` ${f.replacement}`;
+        }
+    }
+    const segments = [];
+    let pos = 0;
+    for (const f of chosen) {
+        if (f.start > pos) segments.push({text: input.slice(pos, f.start), kind: 'plain'});
+        segments.push({text: f.replacement, kind: 'done'});
+        pos = f.end;
+    }
+    if (pos < input.length) segments.push({text: input.slice(pos), kind: 'plain'});
+    return {text: segments.map(s => s.text).join(''), segments, replaced: chosen.length};
+}
+
+// в незаменённом тексте возможно личное: СЛОВА ПРОПИСНЫМИ (кроме заголовков), слова с заглавной (в начале фразы — кроме
+// STARTERS), даты без года "15/03" (это может быть и результат измерения — решает врач).
+// tag — метка, если врач щёлкнет по слову
+function flagWords(plainText) {
+    const flags = [];
+    const re = new RegExp(`(?<![${LETTER}\\[])[${UPPER}][${LETTER}'’-]+`, 'g');
+    for (const m of plainText.matchAll(re)) {
+        const word = m[0];
+        const before = plainText.slice(Math.max(0, m.index - 2), m.index);
+        const isUpper = word === word.toUpperCase();
+        const allCaps = isUpper && word.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 4;
+        const midSentence = /[a-zà-ÿ,] $/.test(before);
+        // "L'examen", "D'une": с маленькой после апострофа — не имя; "D'Artagnan", "O'Neil" — имя
+        const ordinary = STARTERS.has(word.replace('’', "'")) || /^(?:[LDSNCJMT]|Qu)['’][a-zà-ÿœ]/.test(word);
+        if ((allCaps && !CAPS_OK.has(word)) || (!isUpper && (midSentence ? word.length >= 3 : !ordinary))) {
+            flags.push({start: m.index, end: m.index + word.length, tag: '[NOM]'});
+        }
+    }
+    // месяц из двух цифр или слово перед датой: "TA 12/8" — давление, не дата
+    const dayMonth = /(?<![\d/.,])(?:(?<=\b(?:le|du|au|dès)\s+)(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])|(?:0?[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2]))(?![\d/])/gi;
+    for (const m of plainText.matchAll(dayMonth)) {
+        flags.push({start: m.index, end: m.index + m[0].length, tag: '[DATE]'});
+    }
+    return flags.sort((a, b) => a.start - b.start);
+}
+
+if (typeof module !== 'undefined') module.exports = {anonymize, flagWords, shiftDate, parseTerms};
+
+// ---------- страница ----------
+
+if (typeof document !== 'undefined') {
+    const $ = id => document.getElementById(id);
+    const shiftInput = $('shift');
+    shiftInput.value = 30 + Math.floor(Math.random() * 300);   // случайный сдвиг по умолчанию
+
+    function options() {
+        const shift = document.querySelector('input[name=dates]:checked').value === 'shift'
+            ? Math.max(1, Number(shiftInput.value) || 1) : 0;
+        return {terms: parseTerms($('terms').value), shift};
+    }
+
+    function run() {
+        const source = $('source').value;
+        if (!source.trim()) return;
+        const result = anonymize(source, options());
+        const preview = $('preview');
+        preview.classList.remove('muted');
+        preview.replaceChildren();
+        let toCheck = 0;
+        for (const seg of result.segments) {
+            if (seg.kind === 'done') {
+                const span = document.createElement('span');
+                span.className = 'done';
+                span.textContent = seg.text;
+                preview.append(span);
+                continue;
+            }
+            let pos = 0;
+            for (const f of flagWords(seg.text)) {
+                preview.append(seg.text.slice(pos, f.start));
+                const word = seg.text.slice(f.start, f.end);
+                const span = document.createElement('span');
+                span.className = 'check';
+                span.textContent = word;
+                span.title = 'Cliquer pour masquer ce mot partout';
+                span.addEventListener('click', () => addTerm(word, f.tag));
+                preview.append(span);
+                pos = f.end;
+                toCheck++;
+            }
+            preview.append(seg.text.slice(pos));
+        }
+        $('result').value = result.text;
+        $('stats').textContent = `${result.replaced} remplacement(s), ${toCheck} mot(s) à vérifier`;
+        $('reviewed').checked = false;
+        updateButtons();
+    }
+
+    function addTerm(word, tag) {
+        const line = tag === '[NOM]' ? word : `${word}=${tag}`;
+        const terms = $('terms');
+        const lines = terms.value.split('\n').map(l => l.trim()).filter(Boolean);
+        if (!lines.some(l => l.toLowerCase() === line.toLowerCase())) lines.push(line);
+        terms.value = lines.join('\n');
+        run();
+    }
+
+    function updateButtons() {
+        const ready = $('reviewed').checked && $('result').value.trim() !== '';
+        $('download').disabled = !ready;
+        $('copy').disabled = !ready;
+    }
+
+    $('run').addEventListener('click', run);
+    $('reviewed').addEventListener('change', updateButtons);
+    $('result').addEventListener('input', () => {
+        // текст поменялся после «relu» — пусть перечитают
+        $('reviewed').checked = false;
+        updateButtons();
+    });
+    $('download').addEventListener('click', () => {
+        const blob = new Blob([$('result').value], {type: 'text/plain;charset=utf-8'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = $('filename').value.trim() || 'compte_rendu_anonymise.txt';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    });
+    $('copy').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText($('result').value);
+            $('copy').textContent = 'Copié';
+        } catch {
+            $('result').select();
+            $('copy').textContent = 'Sélectionné : Ctrl+C';
+        }
+        setTimeout(() => { $('copy').textContent = 'Copier'; }, 2000);
+    });
+}
+</script>
+</body>
+</html>

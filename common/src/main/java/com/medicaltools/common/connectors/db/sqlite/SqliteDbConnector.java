@@ -38,23 +38,39 @@ public class SqliteDbConnector<T> implements DbConnector<T> {
 
     @Override
     public void saveAll(List<T> entries) {
+        inTransaction("saveAll", () -> insertAll(entries));
+    }
+
+    protected void insertAll(List<T> entries) throws SQLException {
+        try (PreparedStatement stmt = connection.prepareStatement(table.insertSql())) {
+            for (T entry : entries) {
+                table.unmapper().unmap(entry, stmt);
+                stmt.addBatch();
+            }
+            stmt.executeBatch();
+        }
+    }
+
+    @FunctionalInterface
+    protected interface SqlAction {
+        void run() throws SQLException;
+    }
+
+    // всё или ничего: при ошибке откат, база остаётся прежней
+    protected void inTransaction(String operation, SqlAction action) {
         try {
             connection.setAutoCommit(false);
-            try (PreparedStatement stmt = connection.prepareStatement(table.insertSql())) {
-                for (T entry : entries) {
-                    table.unmapper().unmap(entry, stmt);
-                    stmt.addBatch();
-                }
-                stmt.executeBatch();
+            try {
+                action.run();
                 connection.commit();
-            } catch (SQLException e) {
+            } catch (SQLException | RuntimeException e) {
                 connection.rollback();
                 throw e;
             } finally {
                 connection.setAutoCommit(true);
             }
         } catch (SQLException e) {
-            throw error("saveAll", e);
+            throw error(operation, e);
         }
     }
 
@@ -102,9 +118,8 @@ public class SqliteDbConnector<T> implements DbConnector<T> {
     }
 
     private PreparedStatement prepare(String sql, Object... params) throws SQLException {
-        PreparedStatement stmt = null;
+        PreparedStatement stmt = connection.prepareStatement(sql);
         try {
-            stmt = connection.prepareStatement(sql);
             for (int i = 0; i < params.length; i++) {
                 stmt.setObject(i + 1, params[i]);
             }

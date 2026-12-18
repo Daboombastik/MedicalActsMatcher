@@ -21,6 +21,13 @@ class OllamaLlmConnectorTest {
     }
 
     @Test
+    void reportsAnswerCutByLength() throws Exception {
+        String json = "{\"message\":{\"content\":\"a\"},\"done_reason\":\"%s\"}";
+        assertTrue(OllamaLlmConnector.toAnswer(mapper.readTree(json.formatted("length"))).truncated());
+        assertFalse(OllamaLlmConnector.toAnswer(mapper.readTree(json.formatted("stop"))).truncated());
+    }
+
+    @Test
     void rejectsUnexpectedResponse() throws Exception {
         ConnectorException e = assertThrows(ConnectorException.class,
                 () -> OllamaLlmConnector.extractContent(mapper.readTree("{\"error\":\"model not found\"}")));
