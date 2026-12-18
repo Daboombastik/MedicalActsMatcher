@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-// CIM-10, коды выбирает врач. Два шага, в вебе — две кнопки:
+// CIM-10, коды выбирает врач. Два шага, в вебе — отдельные запросы:
 //   problems(text)    — словарь к тексту, LLM выписывает проблемы, словарь к каждой строке. Медленно (LLM).
 //                       Строки — в терминах классификации: их видит и правит врач, по ним и ищем;
 //   search(problems)  — по каждой строке perProblem кандидатов. Без LLM, около секунды: врач поправил строку — сразу
@@ -32,10 +32,6 @@ public class SuggestingPipeline implements MatchingPipeline {
         this.retriever = retriever;
         this.perProblem = perProblem;
         this.dictionary = dictionary;
-    }
-
-    public SuggestingPipeline(ItemExtractor extractor, CandidateRetriever retriever, int perProblem) {
-        this(extractor, retriever, perProblem, TermDictionary.empty());
     }
 
     // проблема для поиска и фраза текста, из которой она выписана (левая часть "фраза | термин"; без "|" — вся строка)

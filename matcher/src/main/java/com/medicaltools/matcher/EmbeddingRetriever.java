@@ -88,9 +88,10 @@ public class EmbeddingRetriever implements CandidateRetriever {
 
     private static Stream<Map.Entry<NomenclatureEntry, Double>> ranked(
             ToDoubleFunction<NomenclatureEntry> score, List<NomenclatureEntry> entries) {
-        return entries.stream()
+        return entries.parallelStream()   // ~60 тыс. векторов на запрос: 110 мс в одном потоке, ~20 на 10 ядрах
                 .map(e -> Map.entry(e, score.applyAsDouble(e)))
-                .sorted(Map.Entry.<NomenclatureEntry, Double>comparingByValue(Comparator.reverseOrder()));
+                .sorted(Map.Entry.<NomenclatureEntry, Double>comparingByValue(Comparator.reverseOrder()))
+                .toList().stream();   // дальше последовательно: forEach у параллельного потока теряет порядок
     }
 
     // в кандидатах эмбеддинг не нужен
@@ -98,7 +99,7 @@ public class EmbeddingRetriever implements CandidateRetriever {
                             String label) {
         NomenclatureEntry e = scored.getKey();
         log.debug("  {}{} | {} | {}", label, scored.getValue(), e.code(), e.name());
-        result.put(e.code(), new NomenclatureEntry(e.nomenclature(), e.code(), e.name(), e.synonyms(), null));
+        result.put(e.code(), e.withoutEmbedding());
     }
 
     private double bestSynonymScore(float[] query, String code) {

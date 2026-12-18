@@ -27,8 +27,6 @@ const addButton = document.getElementById('add-problem');
 const chipsEl = document.getElementById('selected-codes');
 const copyButton = document.getElementById('copy');
 
-const NOMENCLATURE_LABELS = {CCAM: 'CCAM', CIM10: 'CIM-10'};
-
 let controller = null;   // AbortController анализа текста
 let timer = null;        // setInterval секундомера
 let current = null;      // номенклатура показанного результата
@@ -73,7 +71,7 @@ form.addEventListener('submit', async (event) => {
     if (isCim10()) {
         await analyze(text);
     } else {
-        await match(text, form.elements.nomenclature.value);
+        await match(text);
     }
 });
 
@@ -133,16 +131,16 @@ async function analyze(text) {
 }
 
 // CCAM: один запрос — один код, без строк проблем
-async function match(text, nomenclature) {
+async function match(text) {
     await runMain('Recherche…', async signal => {
-        const found = await post('/api/match', {text, nomenclature}, signal);
+        const found = await post('/api/match', {text, nomenclature: 'CCAM'}, signal);
         if (!found.data) {
-            notFoundEl.textContent = `Aucun code ${NOMENCLATURE_LABELS[nomenclature]} correspondant trouvé.`;
+            notFoundEl.textContent = 'Aucun code CCAM correspondant trouvé.';
             notFoundEl.hidden = false;
             return;
         }
         Object.assign(categoryNames, found.data.categories);
-        showRows(nomenclature, found.data.findings.map(f => ({problem: f.problem, codes: f.codes})));
+        showRows('CCAM', found.data.findings.map(f => ({problem: f.problem, codes: f.codes})));
     });
 }
 

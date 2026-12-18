@@ -13,8 +13,8 @@ class FakeLlmConnector implements LlmConnector {
     }
 
     @Override
-    public String complete(String prompt) {
+    public Answer complete(String prompt) {
         lastPrompt = prompt;
-        return answer;
+        return Answer.of(answer);
     }
 }

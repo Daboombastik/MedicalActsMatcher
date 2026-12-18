@@ -1,9 +1,11 @@
 package com.medicaltools.web.handlers;
 
+import com.medicaltools.common.connectors.llm.LlmConnector;
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.matcher.ItemExtractor;
 import com.medicaltools.matcher.SuggestingPipeline;
+import com.medicaltools.matcher.TermDictionary;
 import io.javalin.Javalin;
 import io.javalin.json.JavalinJackson3;
 import org.junit.jupiter.api.AfterEach;
@@ -34,9 +36,9 @@ class ProblemsApiTest {
     @BeforeEach
     void start() {
         journal = dir.resolve("corrections.tsv");
-        var pipeline = new SuggestingPipeline(new ItemExtractor(prompt -> "Chute", "%s"),
+        var pipeline = new SuggestingPipeline(new ItemExtractor(prompt -> LlmConnector.Answer.of("Chute"), "%s"),
                 (text, topK) -> text.equals("Inconnu") ? List.of()
-                        : List.of(new NomenclatureEntry(Nomenclature.CIM10, "R51", "Céphalée", null)), 5);
+                        : List.of(new NomenclatureEntry(Nomenclature.CIM10, "R51", "Céphalée", null)), 5, TermDictionary.empty());
         var handlers = new Handlers(Map.of(Nomenclature.CIM10, pipeline), Map.of(Nomenclature.CIM10, 1), Map.of(),
                 new CorrectionLog(journal));
         app = Javalin.create(conf -> {

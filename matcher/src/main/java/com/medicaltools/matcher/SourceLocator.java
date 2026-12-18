@@ -1,10 +1,8 @@
 package com.medicaltools.matcher;
 
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -61,8 +59,7 @@ public final class SourceLocator {
         List<Word> words = new ArrayList<>();
         Matcher m = WORD.matcher(text);
         while (m.find()) {
-            String plain = Normalizer.normalize(m.group(), Normalizer.Form.NFD).replaceAll("\\p{M}", "")
-                    .toLowerCase(Locale.ROOT);
+            String plain = LexicalIndex.plain(m.group());
             // однобуквенные и служебные короткие слова (de, la, un) почти везде — по ним место не найти
             if (plain.length() < 3 && !plain.chars().allMatch(Character::isDigit)) continue;
             words.add(new Word(plain.length() > STEM ? plain.substring(0, STEM) : plain, m.start(), m.end()));

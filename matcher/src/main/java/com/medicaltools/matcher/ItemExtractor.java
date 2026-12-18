@@ -15,7 +15,7 @@ public class ItemExtractor {
     private static final Logger log = LoggerFactory.getLogger(ItemExtractor.class);
 
     // проблем в тексте может быть много (CIM-10: каждой нужен свой код), но не бесконечно
-    static final int MAX_ITEMS = 40;
+    public static final int MAX_ITEMS = 40;
     // маркеры списка, которые модель любит ставить: "- ", "* ", "• ", "1. ", "2) "
     private static final Pattern LIST_MARKER = Pattern.compile("^\\s*(?:[-*•]+|\\d+[.)])\\s*");
     // модель дописывает код, хотя просили без кодов: "Maladie coronarienne (ICD-10: I25.10)", "Occlusion (I25.510)",
@@ -43,7 +43,7 @@ public class ItemExtractor {
     }
 
     public Items extractItems(String text) {
-        LlmConnector.Answer answer = llm.ask(prompt.formatted(text));
+        LlmConnector.Answer answer = llm.complete(prompt.formatted(text));
         List<String> all = parseItems(answer.text());
         boolean truncated = answer.truncated() || all.size() > MAX_ITEMS;
         List<String> items = all.stream().limit(MAX_ITEMS).toList();

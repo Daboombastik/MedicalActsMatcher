@@ -2,7 +2,7 @@ package com.medicaltools.common.prompt;
 
 import com.medicaltools.common.model.Nomenclature;
 
-// промпты LLM-матчера; в каждом два %s: текст документа и список кандидатов "code|name"
+// промпты LLM; что подставляется вместо %s, написано у каждого. CCAM и CIM10: текст документа и кандидаты "code|name"
 public final class Prompts {
 
     public static final String CCAM = """
@@ -153,14 +153,6 @@ public final class Prompts {
         return switch (nomenclature) {
             case CCAM -> CCAM;
             case CIM10 -> CIM10;
-        };
-    }
-
-    // промпт извлечения фраз для поиска кандидатов (ExtractingRetriever)
-    public static String extractionFor(Nomenclature nomenclature) {
-        return switch (nomenclature) {
-            case CCAM -> CCAM_ACTS;
-            case CIM10 -> CIM10_DIAGNOSES;
         };
     }
 }

@@ -67,10 +67,14 @@ public final class LexicalIndex {
                 .toList();
     }
 
+    // без регистра и диакритики: "Hématome" → "hematome"
+    static String plain(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+    }
+
     // "Hématome orbito-temporal, droit" → [hemato, orbito, tempor]
     static List<String> tokens(String text) {
-        String plain = Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
-        return Arrays.stream(plain.split("[^a-z0-9]+"))
+        return Arrays.stream(plain(text).split("[^a-z0-9]+"))
                 .filter(w -> !w.isEmpty() && !STOP_WORDS.contains(w))
                 .map(w -> w.length() > STEM ? w.substring(0, STEM) : w)
                 .collect(Collectors.toList());

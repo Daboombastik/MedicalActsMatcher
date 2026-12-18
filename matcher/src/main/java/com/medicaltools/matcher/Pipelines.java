@@ -19,16 +19,12 @@ public final class Pipelines {
     private Pipelines() {}
 
     // сколько кандидатов искать на каждую выписанную фразу.
-    // CCAM: итог всё равно обрезается до nomenclature.topK() в общем списке.
+    // CCAM: итог всё равно обрезается до nomenclature.topK() в общем списке
+    private static final int CCAM_TOP_K_PER_ITEM = 20;
     // CIM-10: столько кандидатов видит LLM для одного диагноза; правильный код по эмбеддингу бывает на 20–150-м месте
-    static int topKPerItem(Nomenclature nomenclature) {
-        return switch (nomenclature) {
-            case CCAM -> 20;
-            case CIM10 -> 60;
-        };
-    }
+    private static final int CIM10_TOP_K_PER_ITEM = 60;
 
-    // сколько кандидатов добавлять к topKPerItem по векторам синонимов (те, что по названию не попали).
+    // сколько кандидатов добавлять к ним по векторам синонимов (те, что по названию не попали).
     // I10 по "Hypertension artérielle": по названию 63-й, по синониму 1-й
     public static final int SYNONYM_TOP_K = 20;
 
@@ -58,17 +54,16 @@ public final class Pipelines {
     // то же с готовым поиском (EvalMain оборачивает его, чтобы видеть кандидатов)
     public static MatchingPipeline llm(Nomenclature nomenclature, CodeChoice choice, LlmConnector llm,
                                        CandidateRetriever byEmbedding, TermDictionary dictionary) {
-        ItemExtractor extractor = new ItemExtractor(llm, Prompts.extractionFor(nomenclature));
-        ItemExtractor problemsForSearch = new ItemExtractor(llm, Prompts.CIM10_PROBLEMS);
         LlmMatcher matcher = new LlmMatcher(llm, nomenclature);
         return switch (nomenclature) {
             case CCAM -> new SinglePassPipeline(
-                    new ExtractingRetriever(extractor, byEmbedding, topKPerItem(nomenclature)),
+                    new ExtractingRetriever(new ItemExtractor(llm, Prompts.CCAM_ACTS), byEmbedding, CCAM_TOP_K_PER_ITEM),
                     matcher, nomenclature.topK());
             case CIM10 -> choice == CodeChoice.DOCTOR
-                    ? new SuggestingPipeline(problemsForSearch, byEmbedding, SUGGESTIONS_PER_PROBLEM, dictionary)
-                    : new PerItemPipeline(
-                            extractor, byEmbedding, llm, Prompts.CIM10_ITEM, nomenclature, topKPerItem(nomenclature),
+                    ? new SuggestingPipeline(new ItemExtractor(llm, Prompts.CIM10_PROBLEMS), byEmbedding,
+                            SUGGESTIONS_PER_PROBLEM, dictionary)
+                    : new PerItemPipeline(new ItemExtractor(llm, Prompts.CIM10_DIAGNOSES), byEmbedding, llm,
+                            Prompts.CIM10_ITEM, nomenclature, CIM10_TOP_K_PER_ITEM,
                             new SinglePassPipeline(byEmbedding, matcher, nomenclature.topK()));
         };
     }

@@ -131,7 +131,7 @@ const CITIES = ['Paris', 'Marseille', 'Lyon', 'Toulouse', 'Nice', 'Nantes', 'Mon
     'Courbevoie', 'Rueil-Malmaison', 'Béziers', 'La Rochelle', 'Pau', 'Calais', 'Cannes', 'Antibes', 'Ajaccio',
     'Bastia', 'Beauvais', 'Compiègne', 'Abbeville', 'Saint-Quentin', 'Laon', 'Soissons', 'Arras', 'Lens',
     'Valenciennes', 'Troyes', 'Chartres', 'Bourges', 'Niort', 'Lorient', 'Vannes', 'Quimper', 'Saint-Malo',
-    'Cherbourg', 'Évreux', 'Colmar', 'Valence', 'Chambéry', 'Bayonne', 'Ajaccio', 'Fort-de-France', 'Pointe-à-Pitre'];
+    'Cherbourg', 'Évreux', 'Colmar', 'Valence', 'Chambéry', 'Bayonne', 'Fort-de-France', 'Pointe-à-Pitre'];
 
 // заголовки разделов и частые ПРОПИСНЫЕ слова отчётов: не «проверить»
 const CAPS_OK = new Set(['CONCLUSION', 'CONCLUSIONS', 'EVOLUTION', 'ÉVOLUTION', 'SERVICE', 'TRAITEMENT', 'TRAITEMENTS',
@@ -147,7 +147,7 @@ const CAPS_OK = new Set(['CONCLUSION', 'CONCLUSIONS', 'EVOLUTION', 'ÉVOLUTION',
 const STARTERS = new Set(`Le La Les Un Une Des Du De Au Aux Ce Cet Cette Ces Il Elle Ils Elles On Nous Vous Je Son Sa Ses
     Leur Leurs Notre Votre Mon Ma Mes Et Ou Mais Donc Car Or Ni En Dans Sur Sous Par Pour Avec Sans Chez Vers Entre
     Depuis Pendant Durant Avant Après Dès Lors Lorsque Quand Si Comme Selon Malgré Suite Puis Ensuite Enfin Ainsi Alors
-    Actuellement Aujourd'hui Hier Cependant Toutefois Néanmoins Par Pas Plus Peu Très Aucun Aucune Tout Toute Tous Toutes
+    Actuellement Aujourd'hui Hier Cependant Toutefois Néanmoins Pas Plus Peu Très Aucun Aucune Tout Toute Tous Toutes
     Plusieurs Quelques Absence Présence Patient Patiente Monsieur Madame Mademoiselle Mme Mlle Mr Dr Pr Docteur Professeur
     Médecin Homme Femme Enfant Cher Chère Chers Confrère Consœur Service Motif Histoire Antécédent Antécédents Allergie
     Allergies Traitement Traitements Examen Examens Conclusion Évolution Evolution Diagnostic Diagnostics Compte Rendu
@@ -198,8 +198,8 @@ function parseTerms(text) {
 }
 
 function monthIndex(word) {
-    const w = word.toLowerCase().replace('.', '').normalize('NFD').replace(/\p{M}/gu, '');
-    return MONTHS.findIndex(m => m.normalize('NFD').replace(/\p{M}/gu, '').startsWith(w.slice(0, 3)));
+    const w = plainUpper(word).replace('.', '');   // целиком: у juin и juillet первые три буквы общие
+    return MONTHS.findIndex(m => plainUpper(m).startsWith(w));
 }
 
 // дата → та же дата + shift дней, в том же виде; не дата (31/13/2020) — null

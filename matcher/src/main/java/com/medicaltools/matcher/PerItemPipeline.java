@@ -56,7 +56,7 @@ public class PerItemPipeline implements MatchingPipeline {
             if (shown.size() >= nomenclature.maxCodes()) break;
             List<NomenclatureEntry> candidates = retriever.retrieve(item, perItemTopK);
             if (candidates.isEmpty()) continue;
-            String answer = llm.complete(itemPrompt.formatted(text, item, LlmMatcher.candidateList(candidates)));
+            String answer = llm.complete(itemPrompt.formatted(text, item, LlmMatcher.candidateList(candidates))).text();
             List<NomenclatureEntry> codes = answerParser.parseAnswer(answer, candidates).stream()
                     .filter(e -> shown.add(e.code()))
                     .limit(CODES_PER_PROBLEM)

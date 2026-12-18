@@ -15,7 +15,7 @@ public record LlmMatcher(LlmConnector llm, Nomenclature nomenclature) implements
 
     @Override
     public List<NomenclatureEntry> match(String text, List<NomenclatureEntry> candidates) {
-        String answer = llm.complete(buildPrompt(text, candidates));
+        String answer = llm.complete(buildPrompt(text, candidates)).text();
         return parseAnswer(answer, candidates);
     }
 

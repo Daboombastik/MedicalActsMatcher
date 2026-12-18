@@ -44,9 +44,9 @@ class PerItemPipelineTest {
         }
 
         @Override
-        public String complete(String prompt) {
+        public Answer complete(String prompt) {
             prompts.add(prompt);
-            return prompts.size() == 1 ? extraction : answers.apply(prompt);
+            return Answer.of(prompts.size() == 1 ? extraction : answers.apply(prompt));
         }
     }
 

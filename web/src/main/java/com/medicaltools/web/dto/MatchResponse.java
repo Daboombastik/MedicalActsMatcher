@@ -20,10 +20,6 @@ public record MatchResponse(Nomenclature nomenclature, List<Group> findings, Lis
 
     public record Group(String problem, List<Code> codes) {}
 
-    public static MatchResponse from(Nomenclature nomenclature, List<Finding> findings) {
-        return from(nomenclature, findings, Map.of());
-    }
-
     public static MatchResponse from(Nomenclature nomenclature, List<Finding> findings, Map<String, String> categoryNames) {
         List<NomenclatureEntry> all = Finding.allCodes(findings);
         Map<String, String> categories = new TreeMap<>();

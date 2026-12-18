@@ -32,12 +32,7 @@ public final class OllamaLlmConnector implements LlmConnector {
     }
 
     @Override
-    public String complete(String prompt) {
-        return ask(prompt).text();
-    }
-
-    @Override
-    public Answer ask(String prompt) {
+    public Answer complete(String prompt) {
         ChatRequest request = new ChatRequest(
                 model,
                 false,
