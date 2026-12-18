@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs';
 const html = readFileSync(new URL('./anonymiser.html', import.meta.url), 'utf8');
 const module = {exports: {}};
 new Function('module', html.match(/<script>([\s\S]*)<\/script>/)[1])(module);
-const {anonymize, flagWords, parseTerms} = module.exports;
+const {anonymize, flagWords, parseTerms, shiftDate} = module.exports;
 
 const clean = (text, {terms = '', shift = 0} = {}) => anonymize(text, {terms: parseTerms(terms), shift}).text;
 const flagged = text => anonymize(text).segments.filter(s => s.kind === 'plain')
@@ -33,6 +33,12 @@ test('dates without a year are masked, also when shifting', () => {
     assert.equal(clean('du 12 au 15 mars 2024'), 'du [DATE] au [DATE]');
     assert.equal(clean('Vu le 12 mars, sorti le 18/03/2024', {shift: 10}), 'Vu le [DATE], sorti le 28/03/2024');
     assert.equal(clean('2 décès, suivi depuis 2010'), '2 décès, suivi depuis 2010');
+});
+
+test('every month, full or abbreviated, shifts to the right date', () => {
+    const months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.',
+        'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'décembre'];
+    months.forEach((m, i) => assert.equal(shiftDate(`10 ${m} 2024`, 5), `15 ${months[12 + i % 12].replace('aout', 'août')} 2024`));
 });
 
 test('ambiguous dates are flagged, blood pressure is not', () => {

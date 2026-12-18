@@ -16,4 +16,9 @@ public record NomenclatureEntry(Nomenclature nomenclature, String code, String n
     public NomenclatureEntry(Nomenclature nomenclature, String code, String name, float[] embedding) {
         this(nomenclature, code, name, List.of(), embedding);
     }
+
+    // для результатов поиска: вектор дальше не нужен
+    public NomenclatureEntry withoutEmbedding() {
+        return new NomenclatureEntry(nomenclature, code, name, synonyms, null);
+    }
 }

@@ -2,6 +2,7 @@ package com.medicaltools.web.handlers;
 
 import com.medicaltools.common.model.Nomenclature;
 import com.medicaltools.matcher.Finding;
+import com.medicaltools.matcher.ItemExtractor;
 import com.medicaltools.matcher.MatchingPipeline;
 import com.medicaltools.matcher.SourceLocator;
 import com.medicaltools.matcher.SuggestingPipeline;
@@ -35,7 +36,7 @@ public final class Handlers {
     static final int MAX_TEXT_LENGTH = 20_000;
 
     // строк проблем в одном запросе поиска и длина строки: врач правит список руками, больше — явно не то
-    static final int MAX_PROBLEMS = 40;
+    static final int MAX_PROBLEMS = ItemExtractor.MAX_ITEMS;
     static final int MAX_PROBLEM_LENGTH = SuggestingPipeline.MAX_PROBLEM_LENGTH;
 
     // пайплайны только для номенклатур, которые есть в базе; entries — сколько записей с эмбеддингами

@@ -8,7 +8,9 @@ import com.medicaltools.common.model.NomenclatureEntry;
 import com.medicaltools.common.providers.Providers;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class EmbedMain {
     private static final int MAX_FAILURES_IN_ROW = 5;
@@ -51,12 +53,14 @@ public class EmbedMain {
         List<NomenclatureEntry> pending = db.findWithoutSynonymEmbeddings();
         System.out.println("Entries with synonyms to embed: " + pending.size());
 
+        // пятизначные коды наследуют термины родителя: больше половины синонимов повторяются
+        Map<String, float[]> vectorOf = new HashMap<>();
         int count = 0;
         int failuresInRow = 0;
         for (NomenclatureEntry entry : pending) {
             List<float[]> vectors = new ArrayList<>();
             try {
-                for (String synonym : entry.synonyms()) vectors.add(embedding.embed(synonym));
+                for (String synonym : entry.synonyms()) vectors.add(vectorOf.computeIfAbsent(synonym, embedding::embed));
                 failuresInRow = 0;
             } catch (ConnectorException e) {
                 if (++failuresInRow >= MAX_FAILURES_IN_ROW) throw e;

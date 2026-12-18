@@ -30,7 +30,7 @@ class SuggestingPipelineTest {
                 "Rien", List.of()));
         var llm = new FakeLlmConnector("Hématome orbito-temporal\nDouleur généralisée\nCéphalée\nRien");
 
-        var result = new SuggestingPipeline(new ItemExtractor(llm, "extract %s"), retriever, 2).match("cr");
+        var result = new SuggestingPipeline(new ItemExtractor(llm, "extract %s"), retriever, 2, TermDictionary.empty()).match("cr");
 
         assertEquals(List.of("Hématome orbito-temporal=S001,S008", "Douleur généralisée=R529", "Céphalée=S008,R51"),
                 groups(result), "perProblem candidates each; a code may repeat across problems; empty problems left out");
@@ -44,7 +44,7 @@ class SuggestingPipelineTest {
                 "Douleur", List.of(e("R529"))));
         var llm = new FakeLlmConnector("hématome orbitaire droit | Contusion de la région péri-oculaire\nDouleur");
 
-        var result = new SuggestingPipeline(new ItemExtractor(llm, "%s"), retriever, 5).match("cr");
+        var result = new SuggestingPipeline(new ItemExtractor(llm, "%s"), retriever, 5, TermDictionary.empty()).match("cr");
 
         assertEquals(List.of("Contusion de la région péri-oculaire=S001", "Douleur=R529"), groups(result),
                 "part after | is both shown and searched; a line without | is used as is");
@@ -70,7 +70,7 @@ class SuggestingPipelineTest {
     void searchIsWithoutLlmAndSkipsBlankLines() {
         var retriever = new ScriptedRetriever(Map.of("Céphalée", List.of(e("R51"))));
         var llm = new FakeLlmConnector("never");
-        var findings = new SuggestingPipeline(new ItemExtractor(llm, "%s"), retriever, 5)
+        var findings = new SuggestingPipeline(new ItemExtractor(llm, "%s"), retriever, 5, TermDictionary.empty())
                 .search(List.of(" Céphalée ", "", "Inconnu"));
 
         assertEquals(List.of("Céphalée=R51"), groups(findings));
@@ -80,7 +80,7 @@ class SuggestingPipelineTest {
     @Test
     void clipsParagraphInsteadOfProblem() {
         var llm = new FakeLlmConnector("Douleur\n" + "x".repeat(1000));
-        var problems = new SuggestingPipeline(new ItemExtractor(llm, "%s"), new ScriptedRetriever(Map.of()), 5).problems("cr");
+        var problems = new SuggestingPipeline(new ItemExtractor(llm, "%s"), new ScriptedRetriever(Map.of()), 5, TermDictionary.empty()).problems("cr");
         assertEquals(List.of(7, SuggestingPipeline.MAX_PROBLEM_LENGTH), problems.stream().map(String::length).toList());
     }
 
@@ -97,7 +97,7 @@ class SuggestingPipelineTest {
     @Test
     void fallsBackToWholeTextWithoutProblem() {
         var retriever = new ScriptedRetriever(Map.of("cr", List.of(e("R69"))));
-        var result = new SuggestingPipeline(new ItemExtractor(new FakeLlmConnector("AUCUN"), "%s"), retriever, 5)
+        var result = new SuggestingPipeline(new ItemExtractor(new FakeLlmConnector("AUCUN"), "%s"), retriever, 5, TermDictionary.empty())
                 .match("cr");
         assertEquals(List.of("null=R69"), groups(result));
     }

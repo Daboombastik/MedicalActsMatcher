@@ -41,7 +41,7 @@ public class HybridRetriever implements CandidateRetriever {
         return byCode.values().stream()
                 .sorted((a, b) -> Double.compare(scores.get(b.code()), scores.get(a.code())))
                 .limit(topK)
-                .map(e -> new NomenclatureEntry(e.nomenclature(), e.code(), e.name(), e.synonyms(), null))
+                .map(NomenclatureEntry::withoutEmbedding)
                 .toList();
     }
 }
